@@ -55,6 +55,13 @@ _CHATTER = (
     (sample.GROUP, 50, "Reza", "Tests pass on my machine."),
     (sample.MUTED, sample.MUTED, "Noisy Nick", "ping"),
 )
+_SHARED_KINDS = {
+    "photos": frozenset({"photo"}),
+    "videos": frozenset({"video", "video_note", "gif"}),
+    "voice": frozenset({"voice"}),
+    "music": frozenset({"audio"}),
+    "files": frozenset({"document"}),
+}
 
 
 class FakeBackend:
@@ -409,6 +416,21 @@ class FakeBackend:
         await self._step("pinned", str(chat_id))
         ids = self.pins.get(chat_id, [])
         return [m for m in reversed(self.messages.get(chat_id, [])) if m.id in ids]
+
+    async def shared_media(
+        self, chat_id: int, kind: str, before: int = 0, limit: int = 50
+    ) -> list[Message]:
+        await self._step("shared_media", f"{chat_id}:{kind}:{before}:{limit}")
+        try:
+            kinds = _SHARED_KINDS[kind]
+        except KeyError as error:
+            raise ValueError(f"unknown shared media kind: {kind}") from error
+        found = [
+            m
+            for m in reversed(self.messages.get(chat_id, []))
+            if m.media and m.media.kind in kinds and (not before or m.id < before)
+        ]
+        return found[:limit]
 
     async def pin(
         self, chat_id: int, message_id: int, pinned: bool, silent: bool = False,

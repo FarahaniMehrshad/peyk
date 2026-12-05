@@ -220,6 +220,8 @@ def build(now: datetime | None = None) -> tuple[list[Chat], dict[int, list[Messa
     w.say(reza, "", media=Media("photo", "Photo 800x600", 27, "", "image/jpeg", 90_000, True,
                                 800, 600, locked=_LOCKED))  # fmt: skip
     w.say(mina, "", media=_voice(28, 6))
+    w.say(ali, "", media=Media("audio", "Audio Reza - Weekend 3:21", 29, "weekend.mp3",
+                               "audio/mpeg", 3_200_000))  # fmt: skip
     links = "Two links: https://example.com/a and the docs"
     hidden = _span(links, "the docs", "link", "https://example.org/docs")
     w.say(park, links, spans=(_span(links, "https://example.com/a", "link"), hidden))

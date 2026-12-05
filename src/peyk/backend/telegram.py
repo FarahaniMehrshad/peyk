@@ -83,6 +83,13 @@ MAX_CUSTOM = 100  # per request
 MOST_REACTIONS, MOST_WITH_PREMIUM = 1, 3
 MUTED_FOREVER = 2**31 - 1  # what Telegram takes for ever
 _OFFLINE = "Could not reach Telegram. Check your connection or proxy."
+_SHARED_FILTERS = {
+    "photos": types.InputMessagesFilterPhotos,
+    "videos": types.InputMessagesFilterVideo,
+    "voice": types.InputMessagesFilterVoice,
+    "music": types.InputMessagesFilterMusic,
+    "files": types.InputMessagesFilterDocument,
+}
 
 _CODE_PLACES: dict[type, str] = {
     types.auth.SentCodeTypeApp: "to your other Telegram apps",
@@ -926,6 +933,20 @@ class TelegramBackend:
         client = self._need_client()
         work = client.get_messages(chat_id, limit=BATCH, filter=types.InputMessagesFilterPinned())
         return list(reversed(await self._converted(chat_id, await self._call(work))))
+
+    async def shared_media(
+        self, chat_id: int, kind: str, before: int = 0, limit: int = 50
+    ) -> list[Message]:
+        try:
+            filter_ = _SHARED_FILTERS[kind]
+        except KeyError as error:
+            raise ValueError(f"unknown shared media kind: {kind}") from error
+        client = self._need_client()
+        work = client.get_messages(
+            chat_id, limit=limit, offset_id=before or 0, filter=filter_()
+        )
+        found = list(reversed(await self._converted(chat_id, await self._call(work))))
+        return [m for m in found if m.media]
 
     async def pin(
         self, chat_id: int, message_id: int, pinned: bool, silent: bool = False,

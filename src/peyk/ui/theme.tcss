@@ -122,9 +122,25 @@ StickerPicker:ansi, RecordScreen:ansi {
     height: 1;
 }
 
-Finder, HelpScreen, FilePicker, StickerPicker {
+Finder, HelpScreen, FilePicker, StickerPicker, MediaBrowser {
     align: center middle;
     background: $background 60%;
+}
+
+#media-tabs {
+    height: 1;
+    color: $text-muted;
+    margin-bottom: 1;
+}
+
+#media-body {
+    height: 1fr;
+}
+
+#media-name {
+    height: 1;
+    margin-top: 1;
+    color: $text-muted;
 }
 
 .finder {

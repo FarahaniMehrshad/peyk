@@ -33,6 +33,7 @@ DEFAULT_KEYS: dict[str, str] = {
     "chat_menu": "c",
     "open_media": "o",
     "preview": "p",
+    "shared_media": "m",
     "attach": "a",
     "stickers": "s",
     "gifs": "g",
