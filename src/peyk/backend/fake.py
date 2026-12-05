@@ -21,6 +21,7 @@ from peyk.backend.base import (
     Link,
     LinkListener,
     MessageAdded,
+    MessageChanged,
     Progress,
     ReactionsChanged,
     Typing,
@@ -223,18 +224,31 @@ class FakeBackend:
         reply_to: int,
         token: int,
         uploaded: Any = None,
+        comment_to: int = 0,
     ) -> Message | None:
-        await self._step("send", f"{chat_id}:{text}" + (f":{reply_to}" if reply_to else ""))
+        how = f"{chat_id}:{text}"
+        if comment_to:
+            how += f":comment:{comment_to}"
+        elif reply_to:
+            how += f":{reply_to}"
+        await self._step("send", how)
         if token in self.tokens:
             return None
         self.tokens.add(token)
-        original = self._find(chat_id, reply_to) if reply_to else None
+        where, thread = chat_id, reply_to
+        if comment_to:
+            discuss, root = await self.discussion(chat_id, comment_to)
+            where, thread = discuss.id, root
+            post = self._find(chat_id, comment_to)
+            if post is not None:
+                self._bump_comments(chat_id, comment_to)
+        original = self._find(where, thread) if thread else None
         reply = None
         if original:
             name = "You" if original.outgoing else original.sender
             reply = Reply(original.id, name, fmt.body(original))
         message = self.receive(
-            chat_id,
+            where,
             text,
             sample.ME,
             "You",
@@ -247,6 +261,34 @@ class FakeBackend:
             self.lose_next_reply = False
             raise BackendError(ErrorKind.NETWORK, "Could not reach Telegram.")
         return message
+
+    async def discussion(self, chat_id: int, message_id: int) -> tuple[Chat, int]:
+        await self._step("discussion", f"{chat_id}:{message_id}")
+        post = self._find(chat_id, message_id)
+        if post is None or post.comments is None:
+            raise BackendError(ErrorKind.REFUSED, "Comments are not available for this post.")
+        root = sample.COMMENT_ROOTS.get(message_id)
+        if root is None or self._find(sample.DISCUSS, root) is None:
+            raise BackendError(ErrorKind.REFUSED, "Comments are not available for this post.")
+        chat = self.chat_map.get(sample.DISCUSS)
+        if chat is None:
+            messages = self.messages.get(sample.DISCUSS, [])
+            chat = Chat(
+                sample.DISCUSS,
+                "Peyk News Comments",
+                Kind.GROUP,
+                last=messages[-1] if messages else None,
+            )
+            self.chat_map[sample.DISCUSS] = chat
+        return chat, root
+
+    def _bump_comments(self, chat_id: int, message_id: int) -> None:
+        messages = self.messages[chat_id]
+        for i, message in enumerate(messages):
+            if message.id == message_id and message.comments is not None:
+                messages[i] = replace(message, comments=message.comments + 1)
+                self.emit(MessageChanged(messages[i]))
+                return
 
     def _find(self, chat_id: int, message_id: int) -> Message | None:
         return next((m for m in self.messages.get(chat_id, []) if m.id == message_id), None)

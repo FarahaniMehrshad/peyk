@@ -226,3 +226,13 @@ def test_graphics_settings(monkeypatch):
     assert detect("blocks") == Graphics()
     monkeypatch.setenv("WT_SESSION", "1")
     assert detect("blocks") == Graphics(half=False)
+
+
+def test_paste_image_temp_file():
+    data = jpeg(32, 24)
+    path = files.save_paste_image(data)
+    assert path.name == "clipboard.png" and path.read_bytes() == data
+    assert path.parent.name.startswith("peyk-paste-")
+    files.drop_paste(path)
+    assert not path.exists() and not path.parent.exists()
+    files.drop_paste(Path("C:/Windows/notepad.exe"))  # not ours: left alone

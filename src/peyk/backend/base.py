@@ -219,12 +219,20 @@ class Backend(Protocol):
         reply_to: int,
         token: int,
         uploaded: Any = None,
+        comment_to: int = 0,
     ) -> Message | None:
         """Trying again with the same token never sends twice; then it may return None.
 
         With `uploaded`, from `upload`, the text is the caption. It may also be the
         Media of a sticker or GIF from `sticker_packs`, `stickers` or `saved_gifs`.
+
+        With `comment_to`, leave a comment on that channel post; the returned message
+        belongs to the linked discussion group.
         """
+        ...
+
+    async def discussion(self, chat_id: int, message_id: int) -> tuple[Chat, int]:
+        """The linked discussion chat and the root message id of the comment thread."""
         ...
 
     async def upload(self, attachment: Attachment | VoiceNote, progress: Progress) -> Any: ...

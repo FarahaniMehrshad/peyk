@@ -155,7 +155,11 @@ async def test_channel_cannot_be_written_to():
         assert "You cannot write in this chat." in d.text()
         await d.press("i")
         assert not box(d).has_focus and "cannot write" in notice(d)
-        await d.press("k", "r")
+        # A post without comments: reply is still refused.
+        post = next(m for m in d.talk.messages if m.comments is None)
+        d.talk.show_message(post.id)
+        await d.settle()
+        await d.press("r")
         assert not d.screen.draft.reply
         await d.pilot.click("#compose")
         assert not box(d).has_focus

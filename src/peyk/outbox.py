@@ -47,6 +47,7 @@ class Outbox:
         self._tries: dict[int, int] = {}
         self._attachments: dict[int, Attachment | VoiceNote] = {}
         self._ready: dict[int, Media] = {}  # stickers and GIFs: on Telegram already
+        self._comments: dict[int, int] = {}  # pending id → channel post id
         self._uploaded: dict[int, Any] = {}
         self._uploads: dict[int, asyncio.Future[Any]] = {}
         self._in_flight: set[int] = set()
@@ -73,8 +74,12 @@ class Outbox:
         typed: str,
         attachment: Attachment | VoiceNote | None = None,
         ready: Media | None = None,
+        comment_to: int = 0,
     ) -> Message:
-        """`typed` is the text with its formatting marks. `ready`: a sticker or GIF."""
+        """`typed` is the text with its formatting marks. `ready`: a sticker or GIF.
+
+        `comment_to`: channel post id when this is a comment rather than a same-chat reply.
+        """
         message = Message(
             id=next(self._ids),
             chat_id=chat_id,
@@ -92,6 +97,8 @@ class Outbox:
             self._attachments[message.id] = attachment
         if ready:
             self._ready[message.id] = ready
+        if comment_to:
+            self._comments[message.id] = comment_to
         self._tokens[message.id] = secrets.randbits(63) or 1
         self._typed[message.id] = typed
         self._queues.setdefault(chat_id, []).append(message)
@@ -136,6 +143,7 @@ class Outbox:
         self._attachments.pop(message.id, None)
         self._uploaded.pop(message.id, None)
         self._ready.pop(message.id, None)
+        self._comments.pop(message.id, None)
 
     def retry(self, chat_id: int, message_id: int) -> None:
         message = self.get(chat_id, message_id)
@@ -185,13 +193,15 @@ class Outbox:
         self._tries[message.id] = self._tries.get(message.id, 0) + 1
         self._in_flight.add(message.id)
         try:
+            comment_to = self._comments.get(message.id, 0)
             sent = await self._backend.send(
                 message.chat_id,
                 message.text,
                 message.spans,
-                message.reply.id if message.reply else 0,
+                0 if comment_to else (message.reply.id if message.reply else 0),
                 self._tokens[message.id],
                 self._uploaded.get(message.id) or self._ready.get(message.id),
+                comment_to=comment_to,
             )
         except BackendError as error:
             if error.kind not in (ErrorKind.NETWORK, ErrorKind.FLOOD):

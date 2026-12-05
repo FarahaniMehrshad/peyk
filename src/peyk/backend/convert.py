@@ -547,6 +547,14 @@ def _forwarded(m: Any) -> str:
     return name or sanitize_line(forward.from_name or "") or "unknown"
 
 
+def comments(m: Any) -> int | None:
+    """How many comments a channel post has. None if comments are not enabled."""
+    raw = getattr(m, "replies", None)
+    if not isinstance(raw, types.MessageReplies) or not raw.comments:
+        return None
+    return max(0, raw.replies)
+
+
 def _button(raw: Any) -> Button | None:
     text = sanitize_line(getattr(raw, "text", None) or "")
     if not text:
@@ -612,6 +620,7 @@ def message(
         reactions=reactions(reacted, names or {}),
         reactions_shared=bool(reacted and reacted.min),
         buttons=buttons(getattr(m, "reply_markup", None)),
+        comments=comments(m),
         **common,
     )
 

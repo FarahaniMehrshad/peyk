@@ -164,6 +164,17 @@ def test_reply_keyboards_are_not_inline_buttons():
     assert convert.message(raw(reply_markup=markup), 5).buttons == ()
 
 
+def test_channel_comment_counts():
+    none = convert.message(raw(), 5)
+    assert none.comments is None
+    closed = types.MessageReplies(replies=3, replies_pts=1, comments=False)
+    assert convert.message(raw(replies=closed), 5).comments is None
+    open_ = types.MessageReplies(replies=7, replies_pts=1, comments=True)
+    assert convert.message(raw(replies=open_), 5).comments == 7
+    empty = types.MessageReplies(replies=0, replies_pts=1, comments=True)
+    assert convert.message(raw(replies=empty), 5).comments == 0
+
+
 def document(name="a.bin", *attributes, mime="application/octet-stream"):
     attributes = [types.DocumentAttributeFilename(name), *attributes]
     doc = types.Document(id=1, access_hash=1, file_reference=b"", date=DATE, mime_type=mime,

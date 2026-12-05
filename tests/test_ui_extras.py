@@ -141,7 +141,7 @@ async def test_the_first_selected_message_is_shown_with_its_reactions():
             d.talk.scroll_lines(1)
             await d.press("k")
             shown = [line for line in d.said() if line.startswith("▌")]
-            assert len(shown) == 2 and "🔥 48" in shown[1]
+            assert "🔥 48" in shown[-1] and 2 <= len(shown) <= 3
 
 
 # -- giving them

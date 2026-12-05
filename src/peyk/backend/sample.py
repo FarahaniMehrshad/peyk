@@ -25,7 +25,9 @@ from peyk.text.format import emoji
 ME = 1
 SARA, BOT, GROUP, NEWS, LONG, HEBREW, MUTED, OLD = 10, 11, -20, -1_000_000_000_030, -21, 12, 13, 14
 BIG = -1_000_000_000_040
+DISCUSS = -1_000_000_000_031  # linked discussion group of NEWS
 PHOTOS = -22
+COMMENT_ROOTS: dict[int, int] = {}  # NEWS post id → root message id in DISCUSS
 _REACTIONS = (
     ("❤", "Red Heart"), ("👍", "Thumbs Up"), ("🔥", "Fire"), ("😁", "Beaming Face"),
     ("🎉", "Party Popper"), ("👏", "Clapping Hands"), ("😢", "Crying Face"),
@@ -186,10 +188,38 @@ def build(now: datetime | None = None) -> tuple[list[Chat], dict[int, list[Messa
     w = _Writer(NEWS, now - 40 * minute, 60 * minute)
     news = (0, "Peyk News")
     for i in range(1, 26):
-        w.say(news, f"Update {i}: the terminal is a fine place to read.",
-              reactions=reacted(("👍", 1200 + i, False), ("🔥", 48, i == 25), ("🤔", 7, False)))
-    w.say(news, "نسخهٔ تازه منتشر شد. جزئیات بیشتر به\u200cزودی اعلام می\u200cشود.")
+        count = None if i < 23 else (0 if i == 23 else i - 20)
+        w.say(
+            news,
+            f"Update {i}: the terminal is a fine place to read.",
+            reactions=reacted(("👍", 1200 + i, False), ("🔥", 48, i == 25), ("🤔", 7, False)),
+            comments=count,
+        )
+    w.say(
+        news,
+        "نسخهٔ تازه منتشر شد. جزئیات بیشتر به\u200cزودی اعلام می\u200cشود.",
+        comments=2,
+    )
     news_messages = w.finish()
+
+    w = _Writer(DISCUSS, now - 40 * minute, 20 * minute, first_id=10_100)
+    board = (DISCUSS, "Peyk News Comments")
+    # Channel Writer starts at 100: Updates 1..25 → ids 100..124, Persian post → 125.
+    comment_roots: dict[int, int] = {}
+    for post_id, text, n in (
+        (122, "Update 23: the terminal is a fine place to read.", 0),
+        (123, "Update 24: the terminal is a fine place to read.", 4),
+        (124, "Update 25: the terminal is a fine place to read.", 5),
+        (125, "نسخهٔ تازه منتشر شد. جزئیات بیشتر به\u200cزودی اعلام می\u200cشود.", 2),
+    ):
+        root = w.say(board, text, forwarded="Peyk News")
+        comment_roots[post_id] = root.id
+        for j in range(n):
+            who = (reza, mina, ali)[j % 3]
+            w.say(who, f"Comment {j + 1} on post {post_id}.", reply=Reply(root.id, "Peyk News", text))
+    discuss_messages = w.finish()
+    COMMENT_ROOTS.clear()
+    COMMENT_ROOTS.update(comment_roots)
 
     w = _Writer(LONG, now - 5 * 60 * minute, 7 * minute)
     for i in range(1, 321):
@@ -252,6 +282,7 @@ def build(now: datetime | None = None) -> tuple[list[Chat], dict[int, list[Messa
         SARA: sara_messages,
         GROUP: group_messages,
         NEWS: news_messages,
+        DISCUSS: discuss_messages,
         LONG: long_messages,
         BIG: big_messages,
         HEBREW: small(HEBREW, "דנה", timedelta(hours=3), "שלום! מה שלומך? (test)"),
@@ -271,7 +302,7 @@ def build(now: datetime | None = None) -> tuple[list[Chat], dict[int, list[Messa
     chats = [
         chat(SARA, "سارا محمدی", Kind.USER, unread=1, pin=1, contact=True),
         chat(GROUP, "Peyk Developers", Kind.GROUP, unread=3, mentions=1),
-        chat(NEWS, "Peyk News", Kind.CHANNEL, unread=12),
+        chat(NEWS, "Peyk News", Kind.CHANNEL, unread=12, can_write=False),
         chat(HEBREW, "דנה", Kind.USER, contact=True),
         chat(LONG, "گروه بزرگ با یک نام بسیار طولانی که جا نمی\u200cشود", Kind.GROUP),
         chat(BOT, "Weather Bot", Kind.BOT),

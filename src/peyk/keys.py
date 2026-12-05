@@ -30,6 +30,7 @@ DEFAULT_KEYS: dict[str, str] = {
     "forward": "F",
     "pinned": "P",
     "replied_to": "u",
+    "comments": "t",
     "back": "ctrl+o",
     "chat_menu": "c",
     "open_media": "o",
