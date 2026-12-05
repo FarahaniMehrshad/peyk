@@ -144,7 +144,9 @@ async def test_hints_show_own_keys():
 
 
 async def test_help_and_popups_follow_own_keys():
-    async with with_keys(down="n", up="m", help="ctrl+g", focus_chat="z", reply="") as d:
+    async with with_keys(
+        down="n", up="m", help="ctrl+g", focus_chat="z", reply="", shared_media=""
+    ) as d:
         await d.press("ctrl+g")
         assert "Ctrl+G" in d.text() and "n m" in d.text() and "config.toml" in d.text()
         page = d.app.screen.query_one("#help")

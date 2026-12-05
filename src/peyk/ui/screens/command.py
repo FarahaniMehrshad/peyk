@@ -42,6 +42,7 @@ COMMANDS = (
     Command("chat", "chat_menu", "mute, archive, pin or mark the chat"),
     Command("sticker", "stickers", "send a sticker"),
     Command("gif", "gifs", "send a GIF"),
+    Command("media", "shared_media", "shared media in this chat"),
     Command("voice", "voice", "record a voice message"),
     Command("downloads", "downloads", "show the folder with downloads"),
     Command("notifications", "notifications", "on or off, or alone to switch them",

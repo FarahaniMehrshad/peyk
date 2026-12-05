@@ -282,6 +282,16 @@ class Backend(Protocol):
         """The chat's pinned messages, newest first."""
         ...
 
+    async def shared_media(
+        self, chat_id: int, kind: str, before: int = 0, limit: int = 50
+    ) -> list[Message]:
+        """Shared media in this chat, newest first.
+
+        `kind` is photos, videos, voice, music or files. `before` is the oldest id
+        already shown; 0 starts at the newest. Fewer than `limit` means there are no more.
+        """
+        ...
+
     async def pin(
         self, chat_id: int, message_id: int, pinned: bool, silent: bool = False,
         only_me: bool = False,

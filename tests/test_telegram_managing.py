@@ -74,6 +74,58 @@ async def test_pinned_messages_newest_first(rig):
     assert isinstance(request.filter, types.InputMessagesFilterPinned)
 
 
+# -- shared media
+
+
+def _photo_media():
+    from test_telegram_files import photo
+
+    return photo()
+
+
+@pytest.mark.parametrize(
+    ("kind", "filter_type"),
+    [
+        ("photos", types.InputMessagesFilterPhotos),
+        ("videos", types.InputMessagesFilterVideo),
+        ("voice", types.InputMessagesFilterVoice),
+        ("music", types.InputMessagesFilterMusic),
+        ("files", types.InputMessagesFilterDocument),
+    ],
+)
+async def test_shared_media_uses_the_right_filter(rig, kind, filter_type):
+    backend, client = rig
+    media = _photo_media()
+    client.replies[m.SearchRequest] = page(
+        message(8, "new", media=media), message(3, "old", media=media)
+    )
+    found = await backend.shared_media(SARA, kind, limit=30)
+    assert [p.id for p in found] == [8, 3]
+    assert all(p.media for p in found)
+    (request,) = asked(client, m.SearchRequest)
+    assert isinstance(request.filter, filter_type)
+    assert request.offset_id == 0
+
+
+async def test_shared_media_pages_with_offset(rig):
+    backend, client = rig
+    client.replies[m.SearchRequest] = page(message(2, "older", media=_photo_media()))
+    found = await backend.shared_media(SARA, "photos", before=8, limit=20)
+    assert [p.id for p in found] == [2]
+    (request,) = asked(client, m.SearchRequest)
+    assert request.offset_id == 8
+    assert isinstance(request.filter, types.InputMessagesFilterPhotos)
+
+
+async def test_shared_media_drops_results_without_media(rig):
+    backend, client = rig
+    client.replies[m.SearchRequest] = page(
+        message(8, "kept", media=_photo_media()), message(3, "empty")
+    )
+    found = await backend.shared_media(SARA, "files")
+    assert [p.id for p in found] == [8]
+
+
 @pytest.mark.parametrize(("arguments", "flags"), [
     ((True,), (None, None, None)),
     ((True, True), (True, None, None)),

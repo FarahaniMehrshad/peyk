@@ -17,6 +17,7 @@ from peyk.models import Attachment, Media, Message, Span, State
 from peyk.platform import opener
 from peyk.platform.opener import CannotOpen
 from peyk.ui.screens.confirm import Answer, ChoiceScreen
+from peyk.ui.screens.media_browser import MediaBrowser
 from peyk.ui.screens.picker import FilePicker
 from peyk.ui.screens.viewer import ViewerScreen
 from peyk.ui.widgets.conversation import Conversation
@@ -99,6 +100,29 @@ class MediaActions(_Base):
                 self.gallery, self._options, shown, shown.index(selected), self._keys
             ),
             lambda message: self._open_media(message) if message else None,
+        )
+
+    def do_shared_media(self) -> None:
+        chat = self._chat
+        if chat is None:
+            self._flash("Open a chat first.")
+            return
+
+        def found(message: Message | None) -> None:
+            if message is not None:
+                self.jump(message.chat_id, message.id)
+
+        self.app.push_screen(
+            MediaBrowser(
+                self._backend,
+                self.gallery,
+                self._options,
+                chat,
+                self._keys,
+                self._open_media,
+                self.progress,
+            ),
+            found,
         )
 
     # -- opening ------------------------------------------------------------
@@ -195,6 +219,8 @@ class MediaActions(_Base):
         if kept:
             self._show_file(kept)
             return
+        self.progress[key] = "..."
+        self._progress_changed(message.chat_id)
         work = self._download(message, media, name)
         self._downloads[key] = self.run_worker(work, group=f"download-{message.id}")
         self._flash(f"Downloading {name}. {self._keys['open_media']} again stops it.")
@@ -267,8 +293,13 @@ class MediaActions(_Base):
             self._progress_changed(key[0])
 
     def _progress_changed(self, chat_id: int) -> None:
-        if chat_id == self.active and not self._gone:
+        if self._gone:
+            return
+        if chat_id == self.active:
             self.conversation.content_changed()
+        screen = self.app.screen
+        if isinstance(screen, MediaBrowser):
+            screen.progress_changed()
 
     def _upload_progress(self, chat_id: int, message_id: int, done: int, total: int) -> None:
         self._show_progress((chat_id, message_id), done, total)

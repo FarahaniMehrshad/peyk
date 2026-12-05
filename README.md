@@ -70,7 +70,7 @@ command bar, where typing shows what there is.
 | `Ctrl+O` | back to where you were before going to a reply, a pinned message or a search result |
 | `P` | go to the pinned message; again for older ones |
 | `c` | mute, archive, pin or mark the chat |
-| `o` `p` `a` | open the file or link, show the picture, send a file |
+| `o` `p` `m` `a` | open the file or link, show the picture, shared media, send a file |
 | `s` `g` | send a sticker, a GIF |
 | `v` | record a voice message (`o` plays one) |
 | `/` `?` `@` | find chats, messages, people in this chat and what they wrote |
@@ -90,7 +90,7 @@ logout = ""          # no key
 
 The actions: `down` `up` `page_down` `page_up` `newest` `focus_list` `focus_chat` `open` `next_tab`
 `previous_tab` `close_tab` `close_others` `fullscreen` `deselect` `write` `reply` `edit` `delete`
-`copy` `react` `forward` `replied_to` `back` `pinned` `chat_menu` `open_media` `preview` `attach` `stickers` `gifs`
+`copy` `react` `forward` `replied_to` `back` `pinned` `chat_menu` `open_media` `preview` `shared_media` `attach` `stickers` `gifs`
 `voice` `find_chat` `find_message` `find_sender` `command` `help` `quit` `logout`. If two have the
 same key, or one is not a key, Peyk says so and does not start. Arrows, PgUp, PgDn, `Ctrl+D`,
 `Ctrl+U`, End and `Ctrl+Q` always work; digits are for folders and tabs.
@@ -171,6 +171,10 @@ opens it too. Files go to `Downloads\Peyk` (`:downloads` shows it), are never re
 marked as coming from the web. Only types that show something are opened; programs, scripts and the
 like are shown in their folder. A link whose text hides where it goes is shown first, and only
 `http` and `https` are opened.
+
+`m` opens shared media for the chat: photos and videos as a grid, voice messages, music and files as
+a list. `Tab` switches the kind, `Enter` goes to the message, `o` opens or plays it, and `p` shows a
+picture. Works the same in private chats, groups and channels.
 
 `a` sends a file: type to filter, or paste a path. Pictures go as photos, without their metadata
 (place, camera); `Tab` sends them as files, untouched. What you write next is the caption. `d` on the
