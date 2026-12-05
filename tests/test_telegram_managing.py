@@ -91,6 +91,7 @@ def _photo_media():
         ("voice", types.InputMessagesFilterVoice),
         ("music", types.InputMessagesFilterMusic),
         ("files", types.InputMessagesFilterDocument),
+        ("links", types.InputMessagesFilterUrl),
     ],
 )
 async def test_shared_media_uses_the_right_filter(rig, kind, filter_type):

@@ -1,4 +1,4 @@
-"""Shared media browser: photos, videos, voice, music and files in a chat."""
+"""Shared media browser: photos, videos, voice, music, files and links in a chat."""
 
 from driver import run
 from peyk.backend import sample
@@ -34,7 +34,7 @@ async def test_opens_photos_and_cancels():
         screen = browser(d)
         text = d.text()
         assert "[Photos]" in text and "Videos" in text and "Voice" in text
-        assert "Music" in text and "Files" in text
+        assert "Music" in text and "Files" in text and "Links" in text
         assert "Shared media" in text
         assert calls(d, "shared_media") == [f"{sample.PHOTOS}:photos:0:50"]
         assert screen.grid.selected is not None
@@ -65,6 +65,11 @@ async def test_tabs_switch_kinds():
         await d.press("tab")
         assert screen.kind == "files"
         assert "setup.exe" in d.text() or "File setup.exe" in d.text()
+        await d.press("tab")
+        assert screen.kind == "links"
+        assert "example.com" in d.text()
+        await d.press("shift+tab")
+        assert screen.kind == "files"
         await d.press("shift+tab")
         assert screen.kind == "music"
 
@@ -119,6 +124,8 @@ async def test_fake_backend_filters_and_paginates():
         assert {m.media.kind for m in await d.backend.shared_media(chat_id, "files")} == {
             "document"
         }
+        links = await d.backend.shared_media(chat_id, "links")
+        assert links and all(any(s.kind == "link" for s in m.spans) for m in links)
 
 
 async def test_files_tab_skips_results_without_media():

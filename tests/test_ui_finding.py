@@ -45,11 +45,43 @@ async def test_find_chat():
     async with run() as d:
         await d.press("/")
         assert isinstance(d.app.screen, ChatFinder)
-        assert len(titles(d)) == len(d.backend.chat_map)
+        active = [c for c in d.backend.chat_map.values() if not c.archived]
+        assert len(titles(d)) == len(active)
         await search(d, "dev")
         assert titles(d)[0] == "Peyk Developers"
         await d.press("enter")
         assert d.screen.active == sample.GROUP and d.screen.in_chat
+
+
+async def test_chat_finder_entries_carry_peer_ids_and_load_avatars():
+    async with run() as d:
+        await d.press("/")
+        results = d.app.screen.query_one(ResultList)
+        assert results._gallery is not None
+        assert all(e.peer_id == e.value.id for e in results.entries)
+        await d.settle()
+        assert any(name == "profile_picture" for name, _ in d.backend.calls)
+        loaded = [e.peer_id for e in results.entries if results._gallery.avatar(e.peer_id)]
+        assert loaded
+        results.refresh()  # safe after avatars arrive
+
+
+async def test_chat_search_orders_by_last_message():
+    from datetime import datetime, timedelta, timezone
+
+    backend = FakeBackend()
+    now = datetime.now(timezone.utc)
+    news = backend.chat_map[sample.NEWS]
+    group = backend.chat_map[sample.GROUP]
+    # Same match quality for "peyk"; the more recent chat should come first.
+    backend.chat_map[sample.NEWS] = replace(news, last=replace(news.last, date=now))
+    backend.chat_map[sample.GROUP] = replace(
+        group, last=replace(group.last, date=now - timedelta(days=10))
+    )
+    async with run(backend=backend) as d:
+        await d.press("/")
+        await search(d, "peyk")
+        assert titles(d)[:2] == ["Peyk News", "Peyk Developers"]
 
 
 async def test_find_chat_in_persian_spelled_differently():
@@ -59,10 +91,14 @@ async def test_find_chat_in_persian_spelled_differently():
         assert titles(d)[0] == "سارا محمدی"
 
 
-async def test_archived_chats_and_contacts_are_found():
+async def test_archived_chats_live_on_their_own_tab():
     async with run() as d:
         await d.press("/")
+        assert "Old Friend" not in titles(d)
         await search(d, "old fr")
+        assert titles(d) == []
+        await d.press("tab")
+        assert "[Archived]" in d.text()
         assert titles(d) == ["Old Friend"]
         await d.press("escape", "/")
         await search(d, "zahra")
@@ -402,6 +438,8 @@ async def test_find_sender_and_their_messages():
         await d.press("@")
         assert isinstance(d.app.screen, SenderFinder)
         assert {"Reza", "Mina K.", "علی", "You"} <= set(titles(d))
+        results = d.app.screen.query_one(ResultList)
+        assert all(e.peer_id == e.value.id for e in results.entries)
         await search(d, "mina")
         assert titles(d) == ["Mina K."]
         await d.press("enter")
@@ -413,6 +451,15 @@ async def test_find_sender_and_their_messages():
         assert len(titles(d)) == 1
         await d.press("enter")
         assert d.talk.selected_message.text == "Sure"
+
+
+async def test_message_finder_has_no_avatars():
+    async with run() as d:
+        await d.press("?")
+        results = d.app.screen.query_one(ResultList)
+        assert results._gallery is None
+        await search(d, "filler")
+        assert all(e.peer_id == 0 for e in results.entries)
 
 
 async def test_senders_of_a_private_chat():

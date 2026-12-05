@@ -1,4 +1,4 @@
-"""Shared media in the open chat: photos, videos, voice messages and files."""
+"""Shared media in the open chat: photos, videos, voice, music, files and links."""
 
 from __future__ import annotations
 
@@ -28,13 +28,14 @@ from peyk.ui.widgets.results import Entry, ResultList
 from peyk.ui.widgets.sixels import SixelLayer, Spot
 from peyk.ui.widgets.strips import Row, TextOptions, backdrop
 
-TABS = ("photos", "videos", "voice", "music", "files")
+TABS = ("photos", "videos", "voice", "music", "files", "links")
 TAB_LABELS = {
     "photos": "Photos",
     "videos": "Videos",
     "voice": "Voice",
     "music": "Music",
     "files": "Files",
+    "links": "Links",
 }
 GRID_TABS = frozenset({"photos", "videos"})
 EMPTY = {
@@ -43,10 +44,19 @@ EMPTY = {
     "voice": "No voice messages in this chat.",
     "music": "No music in this chat.",
     "files": "No files in this chat.",
+    "links": "No links in this chat.",
 }
 CELL = (16, 6)
 PAGE = 50
 LOOK = 0.05
+
+
+def link_label(message: Message) -> str:
+    """The first URL in the message, or its text."""
+    for span in message.spans:
+        if span.kind == "link":
+            return span.url or message.text[span.start : span.end] or "Link"
+    return message.text.strip() or "Link"
 
 
 class MediaGrid(Widget):
@@ -356,7 +366,7 @@ class MediaBrowser(ModalScreen[Message | None]):
         else:
             who = "You" if message.outgoing else message.sender
             place = f"{self._index() + 1} of {len(self._messages)}"
-            label = message.media.label if message.media else ""
+            label = message.media.label if message.media else link_label(message)
             progress = self._progress.get((message.chat_id, message.id), "")
             if progress:
                 label = f"{label}  {progress}" if label else progress
@@ -398,7 +408,8 @@ class MediaBrowser(ModalScreen[Message | None]):
             self._loading = False
         if kind != self.kind or not self.is_attached:
             return
-        page = [m for m in page if m.media]
+        if kind != "links":
+            page = [m for m in page if m.media]
         self._more = len(page) >= PAGE
         self._messages.extend(page)
         self._note = EMPTY[kind] if not self._messages else ""
@@ -416,13 +427,17 @@ class MediaBrowser(ModalScreen[Message | None]):
     def _entries(self, messages: list[Message]) -> list[Entry]:
         found = []
         for message in messages:
+            who = "You" if message.outgoing else message.sender
+            date = fmt.list_date(message.date)
+            if self.kind == "links":
+                title = link_label(message)
+                detail = message.text if message.text != title else ""
+                found.append(Entry(title, message, who, date, detail))
+                continue
             media = message.media
             if media is None:
                 continue
-            who = "You" if message.outgoing else message.sender
-            found.append(
-                Entry(media.label, message, who, fmt.list_date(message.date), message.text)
-            )
+            found.append(Entry(media.label, message, who, date, message.text))
         return found
 
     def _switch(self, step: int) -> None:

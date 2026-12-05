@@ -61,7 +61,10 @@ class Managing(_Base):
             if chat:
                 self.call_later(self._ask_how_to_forward, message, chat)
 
-        finder = ChatFinder(self._backend, self._options, chats, title="Forward to")
+        gallery = self.gallery if self.gallery.graphics.on else None
+        finder = ChatFinder(
+            self._backend, self._options, chats, title="Forward to", gallery=gallery
+        )
         self.app.push_screen(finder, picked)
 
     def _ask_how_to_forward(self, message: Message, chat: Chat) -> None:
