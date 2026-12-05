@@ -38,6 +38,18 @@ def picture(media: Media) -> bytes:
     return _landscape(media.id, media.width, media.height)
 
 
+@lru_cache(maxsize=64)
+def avatar(peer_id: int) -> bytes:
+    """A small round profile picture for demos and tests."""
+    colour = _COLOURS[peer_id % len(_COLOURS)]
+    image = Image.new("RGB", (96, 96), (40, 44, 52))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse([4, 4, 91, 91], fill=colour)
+    draw.ellipse([30, 22, 66, 58], fill=(250, 250, 250))
+    draw.ellipse([18, 58, 78, 110], fill=(250, 250, 250))
+    return _encoded(image, "JPEG", quality=85)
+
+
 @lru_cache(maxsize=32)
 def tiny(media: Media) -> bytes:
     """What Telegram sends along with the message: about 40 pixels, blurred."""

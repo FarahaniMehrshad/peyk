@@ -232,6 +232,13 @@ class Backend(Protocol):
         """The picture in a message, about `side` pixels or the largest there is."""
         ...
 
+    async def profile_picture(self, peer_id: int, side: int) -> bytes | None:
+        """The profile photo of a user, group or channel, about `side` pixels.
+
+        None when the peer has no photo.
+        """
+        ...
+
     async def download(
         self, chat_id: int, message_id: int, sink: BinaryIO, progress: Progress
     ) -> None: ...
@@ -287,7 +294,7 @@ class Backend(Protocol):
     ) -> list[Message]:
         """Shared media in this chat, newest first.
 
-        `kind` is photos, videos, voice, music or files. `before` is the oldest id
+        `kind` is photos, videos, voice, music, files or links. `before` is the oldest id
         already shown; 0 starts at the newest. Fewer than `limit` means there are no more.
         """
         ...

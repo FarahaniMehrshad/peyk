@@ -319,6 +319,10 @@ class FakeBackend:
         media, data = self._content(chat_id, message_id)
         return data if media.kind == "photo" else sample_files.picture(media)
 
+    async def profile_picture(self, peer_id: int, side: int) -> bytes | None:
+        await self._step("profile_picture", f"{peer_id}:{side}")
+        return sample_files.avatar(peer_id)
+
     async def download(
         self, chat_id: int, message_id: int, sink: BinaryIO, progress: Progress
     ) -> None:
@@ -421,13 +425,21 @@ class FakeBackend:
         self, chat_id: int, kind: str, before: int = 0, limit: int = 50
     ) -> list[Message]:
         await self._step("shared_media", f"{chat_id}:{kind}:{before}:{limit}")
+        history = reversed(self.messages.get(chat_id, []))
+        if kind == "links":
+            found = [
+                m
+                for m in history
+                if any(s.kind == "link" for s in m.spans) and (not before or m.id < before)
+            ]
+            return found[:limit]
         try:
             kinds = _SHARED_KINDS[kind]
         except KeyError as error:
             raise ValueError(f"unknown shared media kind: {kind}") from error
         found = [
             m
-            for m in reversed(self.messages.get(chat_id, []))
+            for m in history
             if m.media and m.media.kind in kinds and (not before or m.id < before)
         ]
         return found[:limit]

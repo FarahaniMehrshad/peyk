@@ -89,6 +89,7 @@ _SHARED_FILTERS = {
     "voice": types.InputMessagesFilterVoice,
     "music": types.InputMessagesFilterMusic,
     "files": types.InputMessagesFilterDocument,
+    "links": types.InputMessagesFilterUrl,
 }
 
 _CODE_PLACES: dict[type, str] = {
@@ -839,6 +840,13 @@ class TelegramBackend:
 
         return await self._transfer(chat_id, message_id, fetch, lambda done, total: None)
 
+    async def profile_picture(self, peer_id: int, side: int) -> bytes | None:
+        client = self._need_client()
+        data = await self._call(
+            client.download_profile_photo(peer_id, file=bytes, download_big=side >= 160)
+        )
+        return data or None
+
     async def _picture_of(
         self, source: Any, photo: Any, document: Any, file: Any, side: int, tick: Progress
     ) -> bytes | None:
@@ -946,6 +954,8 @@ class TelegramBackend:
             chat_id, limit=limit, offset_id=before or 0, filter=filter_()
         )
         found = list(reversed(await self._converted(chat_id, await self._call(work))))
+        if kind == "links":
+            return found
         return [m for m in found if m.media]
 
     async def pin(

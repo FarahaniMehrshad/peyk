@@ -127,7 +127,8 @@ Finder, HelpScreen, FilePicker, StickerPicker, MediaBrowser {
     background: $background 60%;
 }
 
-#media-tabs {
+#media-tabs,
+#finder-tabs {
     height: 1;
     color: $text-muted;
     margin-bottom: 1;

@@ -20,6 +20,9 @@ PLACES = 50  # places remembered to go back to
 
 
 class Finding(_Base):
+    def _finder_gallery(self):
+        return self.gallery if self.gallery.graphics.on else None
+
     def do_find_chat(self) -> None:
         chats = sorted(
             self.store.chats.values(),
@@ -27,7 +30,8 @@ class Finding(_Base):
             reverse=True,
         )
         self.app.push_screen(
-            ChatFinder(self._backend, self._options, chats), self._chat_found
+            ChatFinder(self._backend, self._options, chats, gallery=self._finder_gallery()),
+            self._chat_found,
         )
 
     def _chat_found(self, chat: Chat | None) -> None:
@@ -66,7 +70,10 @@ class Finding(_Base):
                 finder = MessageFinder(self._backend, self._options, chat, sender=user)
                 self.app.push_screen(finder, self._message_found)
 
-        self.app.push_screen(SenderFinder(self._backend, self._options, chat, known), picked)
+        finder = SenderFinder(
+            self._backend, self._options, chat, known, gallery=self._finder_gallery()
+        )
+        self.app.push_screen(finder, picked)
 
     # -- jumping ------------------------------------------------------------
 
