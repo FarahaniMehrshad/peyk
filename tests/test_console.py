@@ -14,6 +14,7 @@ from textual.drivers import win32
 from peyk.platform.console import _Kernel32
 
 HIGH, LOW = chr(0xD83D), chr(0xDC4D)  # a thumb, in two halves
+LEFT_CTRL, RIGHT_ALT = 0x0008, 0x0001
 
 
 class FakeKernel:
@@ -24,11 +25,15 @@ class FakeKernel:
         n = min(size, len(self.queue))
         offset = self.offset
         for i in range(n):
-            char, down = self.queue.pop(0)
+            item = self.queue.pop(0)
+            char, down = item[0], item[1]
             record = self.array[offset + i]
             record.EventType = 1
-            record.Event.KeyEvent.bKeyDown = down
-            record.Event.KeyEvent.uChar.UnicodeChar = char
+            event = record.Event.KeyEvent
+            event.bKeyDown = down
+            event.uChar.UnicodeChar = char
+            event.wVirtualKeyCode = item[2] if len(item) > 2 else 0
+            event.dwControlKeyState = item[3] if len(item) > 3 else 0
         self.offset += n
         count._obj.value = n
         return 1
@@ -57,3 +62,19 @@ def test_other_reads_are_untouched():
     assert text == "x" * 12 and left == 18
     assert read([("a", True)])[0] == "a"
     assert sizeof(win32.INPUT_RECORD) == 20
+
+
+@pytest.mark.parametrize(("char", "vk", "want"), [
+    ("ی", 0x44, "\x04"),  # Ctrl+D with Persian: letter ی, physical D
+    ("\x00", 0x44, "\x04"),  # console sometimes delivers nothing
+    ("ع", 0x55, "\x15"),  # Ctrl+U
+    ("\x04", 0x44, "\x04"),  # already a control char
+])
+def test_ctrl_letter_comes_from_the_physical_key(char, vk, want):
+    text, _ = read([(char, True, vk, LEFT_CTRL)])
+    assert text == want
+
+
+def test_altgr_characters_are_left_alone():
+    text, _ = read([("@", True, 0x51, LEFT_CTRL | RIGHT_ALT)])
+    assert text == "@"

@@ -46,6 +46,10 @@ async def test_moving_in_the_list():
         assert d.screen.chat_list.selected == sample.MUTED
         await d.press("K", "up")
         assert d.screen.chat_list.selected == sample.SARA
+        await d.press("ctrl+d")  # vim-style, always available
+        assert d.screen.chat_list.selected == sample.MUTED
+        await d.press("ctrl+u")
+        assert d.screen.chat_list.selected == sample.SARA
 
 
 async def test_folders_by_number():
@@ -211,6 +215,19 @@ async def test_persian_layout_drives_everything(monkeypatch):
         assert d.talk.selected is not None
         await d.press("ا")
         assert not d.screen.in_chat
+
+
+async def test_modifier_shortcuts_follow_the_physical_key(monkeypatch):
+    from peyk.config import Config
+    from peyk.keys import resolve
+    from textual import events
+
+    monkeypatch.setattr("peyk.ui.keymap.to_us_key", lambda c: {"ب": "f"}.get(c, c))
+    async with run(config=Config(keys=resolve({"fullscreen": "alt+f"}))) as d:
+        await d.open(sample.SARA)
+        d.app.screen.post_message(events.Key("alt+ب", "ب"))  # Alt+F with Persian active
+        await d.settle()
+        assert d.screen.fullscreen
 
 
 # -- conversation
