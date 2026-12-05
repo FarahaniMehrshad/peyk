@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import time
+from itertools import groupby
+from unicodedata import category
 
 from rich.style import Style
 from textual import events
@@ -15,6 +17,24 @@ from peyk.text import format as fmt
 from peyk.ui.widgets.strips import Row, TextOptions, ink
 
 ROWS = 2
+
+# Rich measures these fillers as zero cells, but Windows can draw them as spaces.
+_HANGUL_FILLERS = str.maketrans("", "", "\u3164\uffa0")
+
+
+def _preview_text(text: str) -> str:
+    """Drop invisible padding and mark stacks that can shift a preview."""
+    if text.isascii():
+        return text
+    parts = []
+    for is_mark, run in groupby(
+        text.translate(_HANGUL_FILLERS), lambda char: category(char) in ("Mn", "Me")
+    ):
+        part = "".join(run)
+        # Two marks allow common combinations such as an Arabic shadda and vowel.
+        if not is_mark or len(part) <= 2:
+            parts.append(part)
+    return "".join(parts)
 
 
 class ChatList(Widget):
@@ -148,12 +168,11 @@ class ChatList(Widget):
         if doing:
             end = row.used + room
             for piece in doing:
-                text, cells = self._options.fit(piece, end - row.used)
+                text, cells = self._options.fit(_preview_text(piece), end - row.used)
                 row.add(text, cells, self._style("doing"))
         else:
-            text, cells = self._options.fit(
-                fmt.preview(chat.last, chat) if chat.last else "", room
-            )
+            preview = fmt.preview(chat.last, chat) if chat.last else ""
+            text, cells = self._options.fit(_preview_text(preview), room)
             row.add(text, cells, self._style("dim"))
         row.space(row.left - len(badge) - len(mention) - 1)
         row.add(mention, len(mention), self._style("mention"))

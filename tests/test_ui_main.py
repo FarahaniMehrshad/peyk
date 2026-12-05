@@ -34,6 +34,28 @@ async def test_chats_load_in_order():
         assert "Peyk Developers" in d.text()
 
 
+async def test_group_preview_keeps_decorated_text_inside_the_sidebar():
+    backend = FakeBackend()
+    marks = "\u031b\u0338\u0328" * 8
+    filler = "\u3164" * 5
+    vowelled = "ب\u064e\u0651"
+    backend.receive(
+        sample.GROUP,
+        f"👩‍💻 {vowelled} می\u200cروم {marks}\uffa0 " + "متن طولانی " * 8,
+        sender=f"{filler}N{marks}eo{filler}",
+        quiet=True,
+    )
+    async with run(backend=backend) as d:
+        chats = d.screen.chat_list
+        index = next(i for i, chat in enumerate(chats.chats) if chat.id == sample.GROUP)
+        line = chats.render_line(2 * index + 1)
+        assert "Neo:" in line.text
+        assert "👩‍💻" in line.text and vowelled in line.text
+        assert set(marks + filler + "\uffa0").isdisjoint(line.text)
+        assert "…" in line.text and line.text.rstrip().endswith("@  4")
+        assert sum(segment.cell_length for segment in line) == chats.size.width
+
+
 async def test_moving_in_the_list():
     async with run() as d:
         await d.press("j", "j")
