@@ -26,7 +26,7 @@ SECTIONS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     )),
     ("Writing", (
         ("{write}", "write a message"),
-        ("{reply}", "reply to the selected message"),
+        ("{reply}", "reply to the selected message, or comment on a channel post"),
         ("{edit}", "edit the selected message, or your last one"),
         ("{delete}", "delete the selected message"),
         ("{copy}", "copy the selected message"),
@@ -34,6 +34,7 @@ SECTIONS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("{buttons}", "press a bot button under the selected message"),
         ("{forward}", "forward the selected message"),
         ("{replied_to}", "go to the message the selected reply answers"),
+        ("{comments}", "open comments on a channel post"),
         ("{back}", "back to where you were before going to a message"),
         ("{pinned}", "go to the pinned message; again for older ones"),
         ("{chat_menu}", "mute, archive, pin or mark the chat"),
@@ -49,6 +50,7 @@ SECTIONS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     )),
     ("While writing", (
         ("Enter", "send"),
+        ("Ctrl+V", "paste a picture from the clipboard, or text"),
         ("Ctrl+Enter, Ctrl+J", "new line"),
         ("Ctrl+Left, Ctrl+Right", "one word"),
         ("Ctrl+W", "delete a word"),

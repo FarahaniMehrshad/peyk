@@ -579,16 +579,21 @@ class TelegramBackend:
         reply_to: int,
         token: int,
         uploaded: Any = None,
+        comment_to: int = 0,
     ) -> Message | None:
         # Not client.send_message: it would pick a new random id for every attempt,
         # and one that was only slow to be confirmed would be sent twice.
         client = self._need_client()
         peer = await self._peer(chat_id)
+        target = peer
+        thread = reply_to
+        if comment_to:
+            target, thread = await self._comment_target(peer, comment_to)
         common: dict[str, Any] = {
-            "peer": peer,
+            "peer": target,
             "message": text,
             "entities": convert.entities(text, spans),
-            "reply_to": types.InputReplyToMessage(reply_to) if reply_to else None,
+            "reply_to": types.InputReplyToMessage(thread) if thread else None,
             "random_id": token,
         }
 
@@ -612,21 +617,55 @@ class TelegramBackend:
             if isinstance(error.__cause__, errors.RandomIdDuplicateError):
                 return None
             raise
+        where = utils.get_peer_id(target)
         if isinstance(result, types.UpdateShortSentMessage):
             raw = types.Message(
                 id=result.id,
-                peer_id=utils.get_peer(peer),
+                peer_id=utils.get_peer(target),
                 message=text,
                 date=result.date,
                 out=result.out,
                 media=result.media,
                 entities=result.entities,
-                reply_to=types.MessageReplyHeader(reply_to_msg_id=reply_to) if reply_to else None,
+                reply_to=types.MessageReplyHeader(reply_to_msg_id=thread) if thread else None,
             )
-            raw._finish_init(client, {}, peer)
+            raw._finish_init(client, {}, target)
         else:
-            raw = client._get_response_message(request, result, peer)
-        return await self._own_message(chat_id, raw) if raw else None
+            raw = client._get_response_message(request, result, target)
+        return await self._own_message(where, raw) if raw else None
+
+    async def _comment_target(self, peer: Any, post_id: int) -> tuple[Any, int]:
+        """The discussion group peer and the thread root message id."""
+        result = await self._call(
+            self._need_client()(functions.messages.GetDiscussionMessageRequest(peer, post_id))
+        )
+        if not result.messages:
+            raise BackendError(ErrorKind.REFUSED, "Comments are not available for this post.")
+        top = min(result.messages, key=lambda message: message.id)
+        channel_id = top.peer_id.channel_id
+        entity = next((c for c in result.chats if getattr(c, "id", None) == channel_id), None)
+        if entity is None:
+            raise BackendError(ErrorKind.REFUSED, "Comments are not available for this post.")
+        return utils.get_input_peer(entity), top.id
+
+    async def discussion(self, chat_id: int, message_id: int) -> tuple[Chat, int]:
+        peer = await self._peer(chat_id)
+        result = await self._call(
+            self._need_client()(
+                functions.messages.GetDiscussionMessageRequest(peer, message_id)
+            )
+        )
+        if not result.messages:
+            raise BackendError(ErrorKind.REFUSED, "Comments are not available for this post.")
+        top = min(result.messages, key=lambda message: message.id)
+        channel_id = top.peer_id.channel_id
+        entity = next((c for c in result.chats if getattr(c, "id", None) == channel_id), None)
+        chat = (
+            convert.chat_from_entity(entity, self._me, self._default_mute) if entity else None
+        )
+        if chat is None:
+            raise BackendError(ErrorKind.REFUSED, "Comments are not available for this post.")
+        return chat, top.id
 
     async def _peer(self, chat_id: int) -> Any:
         return await self._call(self._need_client().get_input_entity(chat_id))

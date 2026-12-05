@@ -71,6 +71,15 @@ async def test_choosing_sends_at_once():
         assert d.screen.draft.text == "half"  # what was being written stays
 
 
+async def test_sent_stickers_sit_on_the_right():
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.SARA)
+        await d.press("s", "enter")
+        await d.settle()
+        mine = next(line for line in d.said() if "[Sticker" in line)
+        assert mine.index("[Sticker") > len(mine) // 2
+
+
 async def test_moving_around_and_between_packs():
     async with run(size=(90, 30)) as d:
         await d.open(sample.SARA)

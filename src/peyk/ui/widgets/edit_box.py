@@ -58,6 +58,9 @@ class EditBox(Widget, can_focus=True):
     class Clicked(_FromBox):
         pass
 
+    class PasteRequested(_FromBox):
+        """Ctrl+V: the screen may take a picture from the clipboard."""
+
     def __init__(
         self,
         options: TextOptions,
@@ -243,6 +246,9 @@ class EditBox(Widget, can_focus=True):
         if key == "enter":
             if not self.frozen:
                 self.post_message(self.Submitted(self))
+            return True
+        if key == "ctrl+v":
+            self.post_message(self.PasteRequested(self))
             return True
         if self.frozen:
             return True

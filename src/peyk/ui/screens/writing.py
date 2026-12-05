@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from textual import on
 
+from peyk import files
 from peyk.backend.base import BackendError, MessageAdded, MessageChanged, MessagesRemoved
 from peyk.keys import hints, pretty
 from peyk.models import Attachment, Chat, Kind, Message, Reply, State
@@ -40,6 +41,7 @@ class Draft:
     reply: Reply | None = None
     attachment: Attachment | None = None
     edit_id: int = 0
+    comment_to: int = 0  # channel post id when leaving a comment
     stash: tuple[str, Reply | None] = ("", None)  # put aside while editing
     saving: bool = False
 
@@ -115,8 +117,8 @@ class Writing(_Base):
         self._show_typing()
         if chat is None:
             return
-        box.can_focus = chat.can_write
-        if not chat.can_write and box.has_focus:
+        box.can_focus = chat.can_write or bool(self.draft.comment_to)
+        if not box.can_focus and box.has_focus:
             self.set_focus(None)
         box.frozen = self.draft.saving
         if box.text != self.draft.text:
@@ -136,7 +138,8 @@ class Writing(_Base):
                 parts.append(_described(draft.attachment))
             if draft.reply:
                 who = f" to {draft.reply.name}" if draft.reply.name else ""
-                parts.append(f"Reply{who}: {draft.reply.text}")
+                kind = "Comment" if draft.comment_to else "Reply"
+                parts.append(f"{kind}{who}: {draft.reply.text}")
             header = "  ".join(parts)
         length = markup.utf16_length(draft.text)
         if length > draft.max_length * 0.9:
@@ -147,9 +150,12 @@ class Writing(_Base):
             box.set_placeholder("You cannot write in this chat.")
         else:
             key = pretty(self._keys["write"])
-            invitation = "Write a caption, or just press Enter" if draft.attachment else (
-                "Write a message"
-            )
+            if draft.attachment:
+                invitation = "Write a caption, or just press Enter"
+            elif draft.comment_to:
+                invitation = "Write a comment"
+            else:
+                invitation = "Write a message"
             waiting = f"{key}: write a message" if key else "Write a message"
             box.set_placeholder(invitation if box.has_focus else waiting)
 
@@ -174,7 +180,7 @@ class Writing(_Base):
         chat = self._chat
         if chat is None:
             self._flash("Open a chat first.")
-        elif not chat.can_write:
+        elif not chat.can_write and not (self.active and self.draft.comment_to):
             self._flash("You cannot write in this chat.")
         else:
             self.in_chat = True
@@ -201,10 +207,14 @@ class Writing(_Base):
             return
         me = self._me.id if self._me else 0
         typed, reply, attachment = draft.text, draft.reply, draft.attachment
-        draft.text, draft.reply, draft.attachment = "", None, None
+        comment_to = draft.comment_to
+        draft.text, draft.reply, draft.attachment, draft.comment_to = "", None, None, 0
         self._show_draft()
         self._told_typing.pop(self.active, None)
-        self.outbox.add(self.active, parsed.text, parsed.spans, reply, me, typed, attachment)
+        self.outbox.add(
+            self.active, parsed.text, parsed.spans, reply, me, typed, attachment,
+            comment_to=comment_to,
+        )  # fmt: skip
         self.do_newest()
 
     def _outbox_changed(self, chat_id: int) -> None:
@@ -233,7 +243,13 @@ class Writing(_Base):
 
     def do_reply(self) -> None:
         message = self._selected_or_complain("reply to")
-        if message is None or not self._can_write_here():
+        if message is None:
+            return
+        chat = self._chat
+        commenting = bool(
+            chat and chat.kind is Kind.CHANNEL and message.comments is not None
+        )
+        if not commenting and not self._can_write_here():
             return
         if message.state is not State.SENT:
             self._flash("That message is not sent yet.")
@@ -243,6 +259,7 @@ class Writing(_Base):
             draft.stop_editing()
         name = "You" if message.outgoing else message.sender
         draft.reply = Reply(message.id, name, fmt.body(message))
+        draft.comment_to = message.id if commenting else 0
         self.conversation.deselect()
         self._show_draft()
         self.do_write()
@@ -331,14 +348,18 @@ class Writing(_Base):
         if self.active is None:
             return False
         draft = self.draft
-        if draft.saving or not (draft.edit_id or draft.attachment or draft.reply):
+        if draft.saving or not (
+            draft.edit_id or draft.attachment or draft.reply or draft.comment_to
+        ):
             return False
         if draft.edit_id:
             draft.stop_editing()
         elif draft.attachment:
+            files.drop_paste(draft.attachment.path)
             draft.attachment = None
         else:
             draft.reply = None
+            draft.comment_to = 0
         self._show_draft()
         return True
 

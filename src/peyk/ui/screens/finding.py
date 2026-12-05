@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from peyk.backend.base import BackendError
-from peyk.models import Chat, Found, Kind, User
+from peyk.models import Chat, Found, Kind, State, User
 from peyk.ui.screens.command import CommandScreen
 from peyk.ui.screens.finder import ChatFinder, MessageFinder, SenderFinder, senders
 from peyk.ui.screens.help import HelpScreen
@@ -86,6 +86,31 @@ class Finding(_Base):
             self._flash("This message is not a reply.")
             return
         self.jump(message.chat_id, message.reply.id)
+
+    def do_comments(self) -> None:
+        """Open the discussion group at the comments under a channel post."""
+        message = self._selected_or_complain("open comments on")
+        if message is None:
+            return
+        if message.comments is None:
+            self._flash("This post has no comments.")
+            return
+        if message.state is not State.SENT:
+            self._flash("That message is not sent yet.")
+            return
+        self.run_worker(
+            self._open_comments(message.chat_id, message.id),
+            group=f"comments-{message.chat_id}-{message.id}",
+        )
+
+    async def _open_comments(self, chat_id: int, message_id: int) -> None:
+        try:
+            chat, root_id = await self._backend.discussion(chat_id, message_id)
+        except BackendError as error:
+            self._flash(error.message)
+            return
+        self.store.chats.setdefault(chat.id, chat)
+        self.jump(chat.id, root_id)
 
     def do_back(self) -> None:
         """Back to where the last jump came from, like vim's Ctrl+O."""

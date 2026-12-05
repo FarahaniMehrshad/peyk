@@ -99,6 +99,11 @@ StickerPicker:ansi, RecordScreen:ansi, ThemePicker:ansi {
     border: round $edge;
 }
 
+/* The side without the keys sits back so the focused one is obvious. */
+.panel.quiet > * {
+    opacity: 40%;
+}
+
 #sidebar {
     width: 36%;
     min-width: 26;

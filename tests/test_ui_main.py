@@ -196,6 +196,21 @@ async def test_focus_and_fullscreen():
         assert d.screen.in_chat
 
 
+async def test_the_quiet_side_is_dimmed():
+    async with run() as d:
+        sidebar, conversation = d.screen.query_one("#sidebar"), d.screen.query_one("#conversation")
+        assert sidebar.has_class("active") and conversation.has_class("quiet")
+        assert d.screen.chat_list.styles.opacity == 1
+        assert d.talk.styles.opacity < 1
+        await d.open(sample.SARA)
+        assert conversation.has_class("active") and sidebar.has_class("quiet")
+        assert d.talk.styles.opacity == 1
+        assert d.screen.chat_list.styles.opacity < 1
+        await d.press("h")
+        assert sidebar.has_class("active") and d.screen.chat_list.styles.opacity == 1
+        assert d.talk.styles.opacity < 1
+
+
 async def test_narrow_window_shows_one_side():
     async with run(size=(50, 20)) as d:
         assert not d.screen.query_one("#conversation").display

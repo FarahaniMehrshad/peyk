@@ -162,6 +162,7 @@ class Message:
     reactions: tuple[Reaction, ...] = ()
     reactions_shared: bool = False  # sent to everybody alike, so `mine` is not known
     buttons: tuple[tuple[Button, ...], ...] = ()  # rows of inline buttons
+    comments: int | None = None  # None: not a channel post with comments; else the count
     state: State = State.SENT
     trouble: str = ""  # why it is not sent
 

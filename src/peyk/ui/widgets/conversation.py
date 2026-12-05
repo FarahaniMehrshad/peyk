@@ -69,13 +69,14 @@ class Place:
     line: int
     hidden: bool  # behind a spoiler
     background: Backdrop
+    indent: int = 0  # cells after the gutter; outgoing pictures sit on the right
 
 
 class Conversation(Widget):
     COMPONENT_CLASSES = {
         "msg--selected", "msg--bar", "msg--dim", "msg--me", "msg--reply", "msg--media",
         "msg--service", "msg--separator", "msg--unread", "msg--ticks",
-        "msg--reaction", "msg--reaction-mine", "msg--button",
+        "msg--reaction", "msg--reaction-mine", "msg--button", "msg--comments",
         "msg--trouble", "msg--code", "msg--link", "msg--mention", "msg--spoiler", "msg--quote",
         *(f"msg--sender-{i}" for i in range(SENDER_COLOURS)),
     }  # fmt: skip
@@ -94,6 +95,7 @@ class Conversation(Widget):
     Conversation > .msg--reaction { color: $text-muted; }
     Conversation > .msg--reaction-mine { color: $primary; text-style: bold; }
     Conversation > .msg--button { color: $accent; text-style: reverse; }
+    Conversation > .msg--comments { color: $secondary; }
     Conversation > .msg--trouble { color: $error; }
     Conversation > .msg--code { color: $warning; }
     Conversation > .msg--link { color: $accent; text-style: underline; }
@@ -372,12 +374,16 @@ class Conversation(Widget):
             row = start().space(max(0, (width - GUTTER * 2 - cells) // 2))
             return [row.add(text, cells, self._style("service")).strip()], None
 
+        mine = message.outgoing
         if header and gap:
             lines.append(Strip.blank(width, self.rich_style))
-        if header and (message.outgoing or self.chat.kind is not Kind.CHANNEL):
-            name, cells = self._options.fit("You" if message.outgoing else message.sender, room)
-            style = "me" if message.outgoing else f"sender-{message.sender_id % SENDER_COLOURS}"
-            lines.append(start().add(name, cells, self._style(style)).strip())
+        if header and (mine or self.chat.kind is not Kind.CHANNEL):
+            name, cells = self._options.fit("You" if mine else message.sender, room)
+            style = "me" if mine else f"sender-{message.sender_id % SENDER_COLOURS}"
+            row = start()
+            if mine:
+                row.space(max(0, room - cells))
+            lines.append(row.add(name, cells, self._style(style)).strip())
 
         # Everything below the name, each as (text, width, right-to-left?, pieces).
         body: list[tuple[list[tuple[str, int, Style | None]], int, bool]] = []
@@ -411,6 +417,9 @@ class Conversation(Widget):
             body.extend(self._text_lines(message, room, selected))
         if not body:
             simple("(empty message)", "dim")
+        if message.comments is not None:
+            label = "1 comment" if message.comments == 1 else f"{message.comments} comments"
+            simple(label, "comments")
         body.extend(self._button_lines(message, room))
         body.extend(self._reaction_lines(message, room))
         if message.trouble:
@@ -421,14 +430,16 @@ class Conversation(Widget):
         place: Place | None = None
         for i, (pieces, cells, rtl) in enumerate(body):
             row = start()
-            if rtl:
-                row.space(room - cells)
+            # Ours on the right; others follow the line's script direction.
+            indent = max(0, room - cells) if mine or rtl else 0
+            if indent:
+                row.space(indent)
             for text, piece_cells, style in pieces:
                 row.add(text, piece_cells, style)
             if i == 0:
                 self._add_side(row, message, read)
             if i == picture_at and media and box:
-                place = Place(message, media, box, len(lines), hidden, background)
+                place = Place(message, media, box, len(lines), hidden, background, indent)
             lines.append(row.strip())
         return lines, place
 
@@ -649,7 +660,8 @@ class Conversation(Widget):
                 continue
             background = place.background
             key = (place.media.id, image.size, place.box, first, last, background)
-            x, y = self.region.x + GUTTER, self.region.y + y + first
+            x = self.region.x + GUTTER + place.indent
+            y = self.region.y + y + first
             encode = partial(
                 gallery.sixel, place.media, image, place.box, background, first, last
             )

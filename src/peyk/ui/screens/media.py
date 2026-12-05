@@ -14,13 +14,14 @@ from textual import on
 from peyk import files
 from peyk.backend.base import BackendError
 from peyk.models import Attachment, Media, Message, Span, State
-from peyk.platform import opener
+from peyk.platform import clipboard, opener
 from peyk.platform.opener import CannotOpen
 from peyk.ui.screens.confirm import Answer, ChoiceScreen
 from peyk.ui.screens.media_browser import MediaBrowser
-from peyk.ui.screens.picker import FilePicker
+from peyk.ui.screens.picker import MAX_SIZE, FilePicker
 from peyk.ui.screens.viewer import ViewerScreen
 from peyk.ui.widgets.conversation import Conversation
+from peyk.ui.widgets.edit_box import EditBox
 
 if TYPE_CHECKING:
     from peyk.ui.screens.main import MainScreen as _Base
@@ -326,7 +327,50 @@ class MediaActions(_Base):
         if attachment is None or self.active is None:
             return
         self._last_folder = attachment.path.parent
+        self._hold_attachment(attachment)
+        self._show_draft()
+        self.box.focus()
+
+    def _hold_attachment(self, attachment: Attachment) -> None:
+        old = self.draft.attachment
+        if old is not None and old.path != attachment.path:
+            files.drop_paste(old.path)
         self.draft.attachment = attachment
+
+    @on(EditBox.PasteRequested, "#compose")
+    def _paste_requested(self) -> None:
+        if self.active is None:
+            return
+        if self.draft.edit_id:
+            self._flash("Finish editing first.")
+            return
+        data = clipboard.paste_image()
+        if data is None:
+            return  # text paste arrives as a Paste event from the terminal
+        if len(data) > MAX_SIZE:
+            self._flash("Telegram takes files of up to 2 GB.")
+            return
+        answers = [
+            Answer("p", "as a photo (compressed)", "photo"),
+            Answer("f", "as a file", "file"),
+        ]
+
+        def chosen(value: str | None) -> None:
+            if value and self.active is not None and not self.draft.edit_id:
+                self._paste_image(data, as_photo=value == "photo")
+
+        self.app.push_screen(
+            ChoiceScreen("Send the picture?", answers, options=self._options, stacked=True),
+            chosen,
+        )
+
+    def _paste_image(self, data: bytes, as_photo: bool) -> None:
+        try:
+            path = files.save_paste_image(data)
+        except BackendError as error:
+            self._flash(error.message)
+            return
+        self._hold_attachment(Attachment(path, path.stat().st_size, as_photo))
         self._show_draft()
         self.box.focus()
 

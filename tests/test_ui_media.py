@@ -1,5 +1,6 @@
 """Pictures, downloads, links and attachments, driven by keys."""
 
+import io
 import os
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -15,6 +16,7 @@ from peyk.backend.base import BackendError, ErrorKind, Link
 from peyk.backend.fake import FakeBackend
 from peyk.config import Config
 from peyk.models import Message, Span, State
+from peyk.platform import clipboard
 from peyk.platform.graphics import Graphics
 from peyk.ui.gallery import BLURRED, SHARP
 from peyk.ui.screens import media as media_module
@@ -557,6 +559,77 @@ def test_listing_is_newest_first(tmp_path):
         (folder / name).write_text("x")
         os.utime(folder / name, (1000 + i, 1000 + i))
     assert [i.name for i in listing(folder)] == ["new.txt", "old.txt"]
+
+
+# -- clipboard picture
+
+
+def _clip_png() -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (24, 16), (10, 20, 30)).save(out, "PNG")
+    return out.getvalue()
+
+
+async def paste_image(d, monkeypatch, data=None):
+    monkeypatch.setattr(clipboard, "paste_image", lambda: data if data is not None else _clip_png())
+    await d.press("i")
+    d.screen.box.post_message(events.Key("ctrl+v", None))
+    await d.settle()
+
+
+async def test_pasting_a_picture_asks_how_to_send(monkeypatch):
+    async with run() as d:
+        await d.open(sample.PHOTOS)
+        await paste_image(d, monkeypatch)
+        assert isinstance(d.app.screen, ChoiceScreen)
+        assert "Send the picture?" in d.text()
+        assert "as a photo (compressed)" in d.text() and "as a file" in d.text()
+        await d.press("p")
+        assert d.screen.draft.attachment.as_photo
+        assert d.screen.draft.attachment.name == "clipboard.png"
+        assert "Photo clipboard.png" in d.text()
+        assert "Write a caption" in d.text()
+
+
+async def test_pasting_as_a_file_then_sending_with_a_caption(monkeypatch):
+    async with run() as d:
+        await d.open(sample.PHOTOS)
+        await paste_image(d, monkeypatch)
+        await d.press("f")
+        assert d.screen.draft.attachment and not d.screen.draft.attachment.as_photo
+        assert "File clipboard.png" in d.text()
+        for char in "from clipboard":
+            d.screen.box.post_message(events.Key(char, char))
+        await d.settle()
+        await d.press("enter")
+        assert calls(d, "upload") == ["clipboard.png"]
+        assert last_outgoing(d).text == "from clipboard"
+
+
+def last_outgoing(d):
+    return next(m for m in reversed(d.talk.messages) if m.outgoing)
+
+
+async def test_ctrl_v_without_a_picture_leaves_the_box(monkeypatch):
+    async with run() as d:
+        await d.open(sample.PHOTOS)
+        monkeypatch.setattr(clipboard, "paste_image", lambda: None)
+        await d.press("i")
+        d.screen.box.post_message(events.Key("ctrl+v", None))
+        await d.settle()
+        assert not isinstance(d.app.screen, ChoiceScreen)
+        assert d.screen.draft.attachment is None
+
+
+async def test_escape_drops_a_pasted_picture(monkeypatch):
+    async with run() as d:
+        await d.open(sample.PHOTOS)
+        await paste_image(d, monkeypatch)
+        await d.press("p")
+        path = d.screen.draft.attachment.path
+        assert path.exists()
+        await d.press("escape", "escape")
+        assert d.screen.draft.attachment is None and not path.exists()
 
 
 # -- the draft with a file
