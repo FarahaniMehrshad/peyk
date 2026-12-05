@@ -15,6 +15,7 @@ from peyk.backend.session import remove_session
 from peyk.config import Config
 from peyk.loop import use_lazy_tasks
 from peyk.paths import Paths
+from peyk.platform import console
 from peyk.platform.graphics import Graphics
 from peyk.platform.notify import Notifier
 from peyk.platform.palette import Palette
@@ -49,7 +50,6 @@ class PeykApp(App[None]):
         `palette` is that of the terminal.
         """
         super().__init__()
-        self.register_theme(themes.terminal_theme(palette))
         self._config = config
         self._paths = paths
         self._factory = factory
@@ -59,22 +59,46 @@ class PeykApp(App[None]):
         self._audio = audio
         self._backend = backend
         self._secrets: Secrets | None = None
+        self._saved_title: str | None = None
+        self._install_themes(palette)
+
+    def _install_themes(self, palette: Palette | None) -> None:
+        """Register terminal + JSON themes; drop Textual's built-ins."""
+        keep = {themes.TERMINAL}
+        self.register_theme(themes.terminal_theme(palette))
+        user = self._paths.themes if self._paths else None
+        for theme in themes.load_themes(user).values():
+            self.register_theme(theme)
+            keep.add(theme.name)
+        wanted = self._config.theme if self._config.theme in keep else themes.TERMINAL
+        self.theme = wanted
+        for name in list(self.available_themes):
+            if name not in keep:
+                self.unregister_theme(name)
+        self.sync_no_color_filter()
+
+    def sync_no_color_filter(self) -> None:
+        """NO_COLOR: ansi themes keep the terminal's colours; others go greyscale."""
+        if not self.no_color:
+            return
+        from textual.filter import Monochrome, NoColor
+
+        want = NoColor if self.native_ansi_color else Monochrome
+        self._filters = [want() if isinstance(f, (Monochrome, NoColor)) else f for f in self._filters]
 
     def on_load(self) -> None:
         use_lazy_tasks()
 
     def get_css_variables(self) -> dict[str, str]:
-        """With our own ones, for the themes that come with Textual."""
+        """Fill Peyk variables that a theme file left out."""
         variables = super().get_css_variables()
         for name, same_as in themes.DEFAULTS.items():
             variables.setdefault(name, variables[same_as])
         return variables
 
     def on_mount(self) -> None:
-        if self._config.theme in self.available_themes:
-            self.theme = self._config.theme
-        else:
-            self.theme = themes.TERMINAL
+        self._saved_title = console.set_title(self.TITLE or "Peyk")
+        if self._config.theme not in self.available_themes:
             self.notify(f"Unknown theme '{self._config.theme}' in config.toml", markup=False)
         if self._fixed:
             self.push_screen(LoginScreen(self._fixed))
@@ -169,6 +193,9 @@ class PeykApp(App[None]):
             self.exit()
 
     async def on_unmount(self) -> None:
+        if self._saved_title is not None:
+            console.set_title(self._saved_title)
+            self._saved_title = None
         if self._notifier:
             self._notifier.close()
         await self._close_backend()

@@ -11,6 +11,7 @@ from ctypes import byref, sizeof, wintypes
 
 from textual.drivers import win32
 
+from peyk.platform import console
 from peyk.platform.console import _Kernel32
 
 HIGH, LOW = chr(0xD83D), chr(0xDC4D)  # a thumb, in two halves
@@ -78,3 +79,41 @@ def test_ctrl_letter_comes_from_the_physical_key(char, vk, want):
 def test_altgr_characters_are_left_alone():
     text, _ = read([("@", True, 0x51, LEFT_CTRL | RIGHT_ALT)])
     assert text == "@"
+
+
+def test_the_console_title_can_be_set_and_restored(monkeypatch):
+    import ctypes
+
+    state = {"title": "Windows PowerShell"}
+
+    class Fake:
+        def GetConsoleTitleW(self, buf, size):
+            buf.value = state["title"]
+            return len(state["title"]) + 1
+
+        def SetConsoleTitleW(self, title):
+            state["title"] = title
+            return 1
+
+    monkeypatch.setattr(ctypes, "windll", type("W", (), {"kernel32": Fake()})())
+    assert console.get_title() == "Windows PowerShell"
+    assert console.set_title("Peyk") == "Windows PowerShell"
+    assert state["title"] == "Peyk"
+    console.set_title("Windows PowerShell")
+    assert state["title"] == "Windows PowerShell"
+
+
+async def test_peyk_sets_the_tab_title(monkeypatch):
+    from driver import run
+
+    titles = []
+
+    def fake_set(title):
+        titles.append(title)
+        return "Windows PowerShell"
+
+    monkeypatch.setattr(console, "set_title", fake_set)
+    async with run() as d:
+        assert titles == ["Peyk"]
+        assert d.app._saved_title == "Windows PowerShell"
+    assert titles[-1] == "Windows PowerShell"

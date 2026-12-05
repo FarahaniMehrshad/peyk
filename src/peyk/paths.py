@@ -28,6 +28,10 @@ class Paths:
         return self.config_dir / "config.toml"
 
     @property
+    def themes(self) -> Path:
+        return self.config_dir / "themes"
+
+    @property
     def secrets(self) -> Path:
         return self.data_dir / "secrets.bin"
 

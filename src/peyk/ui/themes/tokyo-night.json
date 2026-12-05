@@ -1,0 +1,19 @@
+{
+  "name": "tokyo-night",
+  "dark": true,
+  "primary": "#bb9af7",
+  "secondary": "#7aa2f7",
+  "accent": "#ff9e64",
+  "warning": "#e0af68",
+  "error": "#f7768e",
+  "success": "#9ece6a",
+  "foreground": "#a9b1d6",
+  "background": "#1a1b26",
+  "surface": "#24283b",
+  "panel": "#414868",
+  "muted": "#565f89",
+  "on_primary": "#1a1b26",
+  "edge": "#7aa2f7",
+  "bar": "#24283b",
+  "senders": ["#9ece6a", "#7dcfff", "#e0af68", "#bb9af7", "#7aa2f7"]
+}

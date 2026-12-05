@@ -1,0 +1,19 @@
+{
+  "name": "joey",
+  "dark": true,
+  "primary": "#58b2dc",
+  "secondary": "#e03c8a",
+  "accent": "#e6844f",
+  "warning": "#e6844f",
+  "error": "#e03c8a",
+  "success": "#66a866",
+  "foreground": "#bcb28d",
+  "background": "#1f2023",
+  "surface": "#282b31",
+  "panel": "#243d46",
+  "muted": "#707c74",
+  "on_primary": "#1f2023",
+  "edge": "#58b2dc",
+  "bar": "#282b31",
+  "senders": ["#66a866", "#69b0ac", "#dda52d", "#a58edc", "#6796e6"]
+}

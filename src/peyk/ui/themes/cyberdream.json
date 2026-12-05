@@ -1,0 +1,19 @@
+{
+  "name": "cyberdream",
+  "dark": true,
+  "primary": "#5ef1ff",
+  "secondary": "#5ea1ff",
+  "accent": "#ff00ff",
+  "warning": "#ffbd5e",
+  "error": "#ff6e5e",
+  "success": "#00ff00",
+  "foreground": "#ffffff",
+  "background": "#000000",
+  "surface": "#1e2124",
+  "panel": "#3c4048",
+  "muted": "#696969",
+  "on_primary": "#000000",
+  "edge": "#5ef1ff",
+  "bar": "#1e2124",
+  "senders": ["#00ff00", "#5ef1ff", "#f1ff5e", "#ff00ff", "#5ea1ff"]
+}

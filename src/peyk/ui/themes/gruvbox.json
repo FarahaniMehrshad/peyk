@@ -1,0 +1,19 @@
+{
+  "name": "gruvbox",
+  "dark": true,
+  "primary": "#83a598",
+  "secondary": "#d3869b",
+  "accent": "#fabd2f",
+  "warning": "#fe8019",
+  "error": "#fb4934",
+  "success": "#b8bb26",
+  "foreground": "#ebdbb2",
+  "background": "#282828",
+  "surface": "#3c3836",
+  "panel": "#504945",
+  "muted": "#928374",
+  "on_primary": "#282828",
+  "edge": "#83a598",
+  "bar": "#3c3836",
+  "senders": ["#b8bb26", "#8ec07c", "#fabd2f", "#d3869b", "#83a598"]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "monokai",
+  "dark": true,
+  "primary": "#ae81ff",
+  "secondary": "#f92672",
+  "accent": "#66d9ef",
+  "warning": "#fd971f",
+  "error": "#f92672",
+  "success": "#a6e22e",
+  "foreground": "#f8f8f2",
+  "background": "#272822",
+  "surface": "#3e3d32",
+  "panel": "#49483e",
+  "muted": "#75715e",
+  "on_primary": "#272822",
+  "edge": "#ae81ff",
+  "bar": "#3e3d32",
+  "senders": ["#a6e22e", "#66d9ef", "#e6db74", "#f92672", "#ae81ff"]
+}

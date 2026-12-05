@@ -48,7 +48,8 @@ def main(argv: list[str] | None = None) -> int:
     from peyk.ui.app import PeykApp
 
     pictures = graphics.detect(config.images)
-    colours = palette.query() if config.theme == "terminal" else None
+    # Always ask: :theme can switch to terminal later in the same run.
+    colours = palette.query()
     fix_input()
     if demo:
         from peyk.backend.fake import FakeBackend

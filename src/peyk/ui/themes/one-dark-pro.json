@@ -1,0 +1,19 @@
+{
+  "name": "one-dark-pro",
+  "dark": true,
+  "primary": "#61afef",
+  "secondary": "#c678dd",
+  "accent": "#d19a66",
+  "warning": "#e5c07b",
+  "error": "#e06c75",
+  "success": "#98c379",
+  "foreground": "#abb2bf",
+  "background": "#282c34",
+  "surface": "#3b4048",
+  "panel": "#4b5263",
+  "muted": "#5c6370",
+  "on_primary": "#282c34",
+  "edge": "#61afef",
+  "bar": "#3b4048",
+  "senders": ["#98c379", "#56b6c2", "#e5c07b", "#c678dd", "#61afef"]
+}

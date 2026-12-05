@@ -1,0 +1,19 @@
+{
+  "name": "solarized-dark",
+  "dark": true,
+  "primary": "#268bd2",
+  "secondary": "#2aa198",
+  "accent": "#6c71c4",
+  "warning": "#cb4b16",
+  "error": "#dc322f",
+  "success": "#859900",
+  "foreground": "#839496",
+  "background": "#002b36",
+  "surface": "#073642",
+  "panel": "#586e75",
+  "muted": "#586e75",
+  "on_primary": "#fdf6e3",
+  "edge": "#268bd2",
+  "bar": "#073642",
+  "senders": ["#859900", "#2aa198", "#b58900", "#d33682", "#268bd2"]
+}

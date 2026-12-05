@@ -1,0 +1,19 @@
+{
+  "name": "catppuccin-mocha",
+  "dark": true,
+  "primary": "#f5c2e7",
+  "secondary": "#cba6f7",
+  "accent": "#fab387",
+  "warning": "#f9e2af",
+  "error": "#f38ba8",
+  "success": "#a6e3a1",
+  "foreground": "#cdd6f4",
+  "background": "#1e1e2e",
+  "surface": "#313244",
+  "panel": "#45475a",
+  "muted": "#6c7086",
+  "on_primary": "#1e1e2e",
+  "edge": "#b4befe",
+  "bar": "#313244",
+  "senders": ["#a6e3a1", "#89dceb", "#f9e2af", "#cba6f7", "#89b4fa"]
+}

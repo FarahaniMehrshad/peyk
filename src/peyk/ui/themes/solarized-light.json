@@ -1,0 +1,19 @@
+{
+  "name": "solarized-light",
+  "dark": false,
+  "primary": "#268bd2",
+  "secondary": "#2aa198",
+  "accent": "#6c71c4",
+  "warning": "#cb4b16",
+  "error": "#dc322f",
+  "success": "#859900",
+  "foreground": "#657b83",
+  "background": "#fdf6e3",
+  "surface": "#eee8d5",
+  "panel": "#93a1a1",
+  "muted": "#93a1a1",
+  "on_primary": "#fdf6e3",
+  "edge": "#268bd2",
+  "bar": "#eee8d5",
+  "senders": ["#859900", "#2aa198", "#b58900", "#d33682", "#268bd2"]
+}
