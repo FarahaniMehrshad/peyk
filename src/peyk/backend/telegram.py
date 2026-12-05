@@ -51,6 +51,7 @@ from peyk.files import Source, safe_name
 from peyk.loop import use_lazy_tasks
 from peyk.models import (
     Attachment,
+    ButtonResult,
     Chat,
     Folder,
     Found,
@@ -765,6 +766,34 @@ class TelegramBackend:
                     return await self._reactions(update.reactions)
         raw = await self._call(client.get_messages(chat_id, ids=message_id))
         return await self._reactions(raw.reactions if raw else None)
+
+    async def click_button(
+        self, chat_id: int, message_id: int, row: int, col: int
+    ) -> ButtonResult:
+        client = self._need_client()
+        raw = await self._call(client.get_messages(chat_id, ids=message_id))
+        if raw is None:
+            raise BackendError(ErrorKind.REFUSED, "That message no longer exists.")
+        grid = await self._call(raw.get_buttons())
+        try:
+            button = grid[row][col] if grid else None
+        except (IndexError, TypeError):
+            button = None
+        if button is None:
+            raise BackendError(ErrorKind.REFUSED, "That button is gone.")
+        try:
+            result = await self._call(button.click())
+        except BackendError as error:
+            if isinstance(error.__cause__, errors.BotResponseTimeoutError):
+                return ButtonResult()
+            raise
+        if result is None:
+            return ButtonResult()
+        if isinstance(result, str):
+            return ButtonResult(url=sanitize_line(result))
+        message = sanitize_line(getattr(result, "message", None) or "")
+        url = sanitize_line(getattr(result, "url", None) or "")
+        return ButtonResult(message, bool(getattr(result, "alert", False)), url)
 
     async def _reactions(self, raw: Any) -> tuple[Reaction, ...]:
         found = convert.reactions(raw, self._custom)

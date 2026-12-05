@@ -12,15 +12,17 @@ from textual.message import Message as UiMessage
 from peyk import config
 from peyk.backend.base import BackendError, Link, ReactionsChanged
 from peyk.keys import KeyProblem, describe_maps, pretty, resolve_maps
-from peyk.models import Chat, Kind, Media, State, VoiceNote
-from peyk.platform import notify
+from peyk.models import Button, ButtonResult, Chat, Kind, Media, Message, State, VoiceNote
+from peyk.platform import clipboard, notify
 from peyk.store import is_channel_id
 from peyk.text import format as fmt
 from peyk.ui.alerts import Alerts
+from peyk.ui.screens.confirm import Answer, ChoiceScreen
 from peyk.ui.screens.reactions import ReactionPicker
 from peyk.ui.screens.stickers import StickerPicker
 from peyk.ui.screens.theme_picker import ThemePicker
 from peyk.ui.screens.writing import Draft
+from peyk.ui.widgets.conversation import Conversation
 from peyk.ui.widgets.divider import Divider
 
 if TYPE_CHECKING:
@@ -62,6 +64,90 @@ class Extras(_Base):
         self.app.push_screen(
             ReactionPicker(self._backend, self._options, message, self._keys), chosen
         )
+
+    # -- inline bot buttons -------------------------------------------------
+
+    def do_buttons(self) -> None:
+        message = self._selected_or_complain("use a button on")
+        if message is None:
+            return
+        if not message.buttons:
+            self._flash("That message has no buttons.")
+            return
+        if message.state is not State.SENT:
+            self._flash("That message is not sent yet.")
+            return
+        flat = [(r, c, button) for r, row in enumerate(message.buttons) for c, button in enumerate(row)]
+        if len(flat) == 1:
+            row, col, _ = flat[0]
+            self._press_button(message, row, col)
+            return
+        answers = [
+            Answer(str(i + 1), button.text, f"{row}:{col}")
+            for i, (row, col, button) in enumerate(flat[:9])
+        ]
+
+        def chosen(value: str | None) -> None:
+            if value:
+                row_s, _, col_s = value.partition(":")
+                self._press_button(message, int(row_s), int(col_s))
+
+        self.app.push_screen(
+            ChoiceScreen("Which button?", answers, options=self._options, stacked=True),
+            chosen,
+        )
+
+    @on(Conversation.ButtonClicked)
+    def _button_clicked(self, event: Conversation.ButtonClicked) -> None:
+        if event.message.state is not State.SENT:
+            self._flash("That message is not sent yet.")
+            return
+        self._press_button(event.message, event.row, event.col)
+
+    def _press_button(self, message: Message, row: int, col: int) -> None:
+        try:
+            button = message.buttons[row][col]
+        except IndexError:
+            self._flash("That button is gone.")
+            return
+        if button.kind == "url":
+            if not button.data:
+                self._flash("That button has no link.")
+                return
+            self._open_link(button.data, button.data)
+            return
+        if button.kind == "copy":
+            text = button.data or button.text
+            copied = clipboard.copy(text)
+            self._flash("Copied." if copied else "The clipboard is in use by another program.")
+            return
+        if button.kind != "callback":
+            self._flash("That kind of button is not supported yet.")
+            return
+        work = self._click_button(message, row, col, button)
+        self.run_worker(work, group=f"button-{message.chat_id}-{message.id}")
+
+    async def _click_button(
+        self, message: Message, row: int, col: int, button: Button
+    ) -> None:
+        try:
+            result = await self._backend.click_button(message.chat_id, message.id, row, col)
+        except BackendError as error:
+            self._flash(error.message)
+            return
+        self._show_button_result(result, button)
+
+    def _show_button_result(self, result: ButtonResult, button: Button) -> None:
+        if result.url:
+            self._open_link(result.url, result.url)
+        if result.message and result.alert:
+            self.app.push_screen(
+                ChoiceScreen(result.message, [Answer("y", "ok", "ok")], options=self._options)
+            )
+        elif result.message:
+            self._flash(result.message)
+        elif not result.url:
+            self._flash(f"Pressed {button.text}.")
 
     # -- stickers and GIFs ---------------------------------------------------
 
