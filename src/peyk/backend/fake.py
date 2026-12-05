@@ -29,6 +29,7 @@ from peyk.backend.base import (
 from peyk.files import Source
 from peyk.models import (
     Attachment,
+    ButtonResult,
     Chat,
     Folder,
     Found,
@@ -96,6 +97,7 @@ class FakeBackend:
         self.sent_files: dict[int, bytes] = {}
         self._file_ids = count(9000)
         self.menus: dict[int, ReactionMenu] = {}  # where they differ from the usual
+        self.button_answers: dict[tuple[int, int, int, int], ButtonResult] = {}
         self.sticker_list: list[StickerPack] = list(sample.STICKER_PACKS)
         self.gifs: tuple[Media, ...] = sample.GIFS
         self.pins: dict[int, list[int]] = {
@@ -377,6 +379,25 @@ class FakeBackend:
         given = sample.reacted(*((k, n, k in keys) for k, n in counts.items() if n))
         self.set_reactions(message, given)
         return given
+
+    async def click_button(
+        self, chat_id: int, message_id: int, row: int, col: int
+    ) -> ButtonResult:
+        await self._step("click_button", f"{chat_id}:{message_id}:{row}:{col}")
+        message = self._find(chat_id, message_id)
+        if message is None:
+            raise BackendError(ErrorKind.REFUSED, "That message no longer exists.")
+        try:
+            button = message.buttons[row][col]
+        except IndexError as error:
+            raise BackendError(ErrorKind.REFUSED, "That button is gone.") from error
+        if button.kind == "url":
+            return ButtonResult(url=button.data)
+        if button.kind != "callback":
+            raise BackendError(ErrorKind.REFUSED, "That button cannot be used here.")
+        return self.button_answers.get(
+            (chat_id, message_id, row, col), ButtonResult(f"OK: {button.text}")
+        )
 
     def set_reactions(self, message: Message, reactions: tuple[Reaction, ...]) -> None:
         messages = self.messages[message.chat_id]

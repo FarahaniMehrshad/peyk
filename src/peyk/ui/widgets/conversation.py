@@ -20,7 +20,7 @@ from textual.timer import Timer
 from textual.widget import Widget
 
 from peyk.images import Backdrop, Box
-from peyk.models import Chat, Kind, Media, Message, State
+from peyk.models import Button, Chat, Kind, Media, Message, State
 from peyk.outbox import FIRST_ID
 from peyk.store import History
 from peyk.text import format as fmt
@@ -30,6 +30,15 @@ from peyk.ui.widgets.sixels import SixelLayer, Spot
 from peyk.ui.widgets.strips import Row, TextOptions, backdrop, ink
 
 LINK = "peyk-link"  # meta of the characters of a link: where it starts in the text
+BUTTON = "peyk-button"  # meta: packed (row << 8) | col of an inline button
+
+
+def pack_button(row: int, col: int) -> int:
+    return (row << 8) | col
+
+
+def unpack_button(packed: int) -> tuple[int, int]:
+    return packed >> 8, packed & 0xFF
 
 GUTTER = 2
 SIDE = 10  # time and ticks on the right
@@ -66,7 +75,7 @@ class Conversation(Widget):
     COMPONENT_CLASSES = {
         "msg--selected", "msg--bar", "msg--dim", "msg--me", "msg--reply", "msg--media",
         "msg--service", "msg--separator", "msg--unread", "msg--ticks",
-        "msg--reaction", "msg--reaction-mine",
+        "msg--reaction", "msg--reaction-mine", "msg--button",
         "msg--trouble", "msg--code", "msg--link", "msg--mention", "msg--spoiler", "msg--quote",
         *(f"msg--sender-{i}" for i in range(SENDER_COLOURS)),
     }  # fmt: skip
@@ -84,6 +93,7 @@ class Conversation(Widget):
     Conversation > .msg--ticks { color: $success; }
     Conversation > .msg--reaction { color: $text-muted; }
     Conversation > .msg--reaction-mine { color: $primary; text-style: bold; }
+    Conversation > .msg--button { color: $accent; text-style: reverse; }
     Conversation > .msg--trouble { color: $error; }
     Conversation > .msg--code { color: $warning; }
     Conversation > .msg--link { color: $accent; text-style: underline; }
@@ -118,6 +128,15 @@ class Conversation(Widget):
             super().__init__()
             self.message = message
             self.start = start
+
+    class ButtonClicked(UiMessage):
+        """An inline keyboard button under a message."""
+
+        def __init__(self, message: Message, row: int, col: int) -> None:
+            super().__init__()
+            self.message = message
+            self.row = row
+            self.col = col
 
     class Looked(UiMessage):
         """These messages with pictures are in view."""
@@ -392,6 +411,7 @@ class Conversation(Widget):
             body.extend(self._text_lines(message, room, selected))
         if not body:
             simple("(empty message)", "dim")
+        body.extend(self._button_lines(message, room))
         body.extend(self._reaction_lines(message, room))
         if message.trouble:
             simple(message.trouble, "trouble")
@@ -426,6 +446,34 @@ class Conversation(Widget):
         return [
             ([(s.text, s.cell_length, s.style) for s in row], box.cols, False) for row in blocks
         ]
+
+    def _button_lines(self, message: Message, room: int):
+        lines: list[tuple[list[tuple[str, int, Style | None]], int, bool]] = []
+        style = self._style("button")
+        for row_i, row in enumerate(message.buttons):
+            pieces: list[tuple[str, int, Style | None]] = []
+            used = 0
+            gap = 1
+            each = max(4, (room - gap * (len(row) - 1)) // max(1, len(row)))
+            for col_i, button in enumerate(row):
+                label, cells = self._button_label(button, each)
+                if pieces and used + gap + cells > room:
+                    lines.append((pieces, used, False))
+                    pieces, used = [], 0
+                if pieces:
+                    pieces.append((" " * gap, gap, None))
+                    used += gap
+                look = (style or Style()) + Style.from_meta({BUTTON: pack_button(row_i, col_i)})
+                pieces.append((label, cells, look))
+                used += cells
+            if pieces:
+                lines.append((pieces, used, False))
+        return lines
+
+    def _button_label(self, button: Button, room: int) -> tuple[str, int]:
+        inner = max(1, room - 2)
+        text, cells = self._options.fit(button.text, inner)
+        return f"[{text}]", cells + 2
 
     def _reaction_lines(self, message: Message, room: int):
         assert self.chat
@@ -778,9 +826,16 @@ class Conversation(Widget):
             block = self._blocks[bisect_right(self._starts, line) - 1]
             if block.id:
                 # Before selecting: that shows spoilers, and what was hidden was not clicked.
-                link = self.screen.get_style_at(event.screen_x, event.screen_y).meta.get(LINK)
+                meta = self.screen.get_style_at(event.screen_x, event.screen_y).meta
+                link = meta.get(LINK)
+                button = meta.get(BUTTON)
                 self._select(block.id)
                 message = next((m for m in self.messages if m.id == block.id), None)
-                if isinstance(link, int) and message is not None:
+                if message is None:
+                    return
+                if isinstance(button, int):
+                    row, col = unpack_button(button)
+                    self.post_message(self.ButtonClicked(message, row, col))
+                elif isinstance(link, int):
                     self.post_message(self.LinkClicked(message, link))
 

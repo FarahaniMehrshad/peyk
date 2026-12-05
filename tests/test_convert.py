@@ -7,7 +7,7 @@ from telethon import types
 from telethon.tl import custom
 
 from peyk.backend import convert
-from peyk.models import FOREVER, Kind, Reply
+from peyk.models import FOREVER, Button, Kind, Reply
 
 ME = 1
 DATE = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
@@ -107,6 +107,61 @@ def test_forward_names():
     assert convert.message(raw(fwd_from=hidden), 5).forwarded == "Hidden Person"
     nobody = types.MessageFwdHeader(date=DATE)
     assert convert.message(raw(fwd_from=nobody), 5).forwarded == "unknown"
+
+
+def test_inline_buttons():
+    markup = types.ReplyInlineMarkup(
+        rows=[
+            types.KeyboardInlineButtonRow(
+                buttons=[
+                    types.KeyboardInlineButton(
+                        text="Today", type=types.InlineButtonTypeCallback(data=b"today")
+                    ),
+                    types.KeyboardInlineButton(
+                        text="Site\x07", type=types.InlineButtonTypeUrl(url="https://e.x/\x1b")
+                    ),
+                ]
+            ),
+            types.KeyboardInlineButtonRow(
+                buttons=[
+                    types.KeyboardInlineButton(
+                        text="Share", type=types.InlineButtonTypeSwitchInline(query="q")
+                    ),
+                    types.KeyboardInlineButton(
+                        text="Copy", type=types.InlineButtonTypeCopy(copy_text="hi\x00")
+                    ),
+                    types.KeyboardInlineButton(
+                        text="Pay", type=types.InlineButtonTypeBuy()
+                    ),
+                    types.KeyboardInlineButton(
+                        text="Lock",
+                        type=types.InlineButtonTypeCallback(data=b"x", requires_password=True),
+                    ),
+                ]
+            ),
+        ]
+    )
+    found = convert.message(raw(reply_markup=markup), 5).buttons
+    assert found == (
+        (Button("Today", "callback"), Button("Site", "url", "https://e.x/")),
+        (
+            Button("Share", "switch_inline", "q"),
+            Button("Copy", "copy", "hi"),
+            Button("Pay", "other"),
+            Button("Lock", "other"),
+        ),
+    )
+
+
+def test_reply_keyboards_are_not_inline_buttons():
+    markup = types.ReplyKeyboardMarkup(
+        rows=[
+            types.KeyboardButtonRow(
+                buttons=[types.KeyboardButton(text="Menu", type=types.ButtonTypeDefault())]
+            )
+        ]
+    )
+    assert convert.message(raw(reply_markup=markup), 5).buttons == ()
 
 
 def document(name="a.bin", *attributes, mime="application/octet-stream"):

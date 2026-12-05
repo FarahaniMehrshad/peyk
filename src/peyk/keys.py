@@ -26,6 +26,7 @@ DEFAULT_KEYS: dict[str, str] = {
     "delete": "d",
     "copy": "y",
     "react": "+",
+    "buttons": "b",
     "forward": "F",
     "pinned": "P",
     "replied_to": "u",

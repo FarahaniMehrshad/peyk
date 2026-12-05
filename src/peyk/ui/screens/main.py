@@ -70,9 +70,9 @@ _CHAT_IDLE_HINTS = (
     ("shared_media", "media"), ("help", "keys"),
 )  # fmt: skip
 _MESSAGE_HINTS = (
-    ("down up", "select"), ("reply", "reply"), ("react", "react"), ("open_media", "open"),
-    ("forward", "forward"), ("delete", "delete"), ("write", "write"), ("attach", "attach"),
-    ("shared_media", "media"), ("help", "keys"),
+    ("down up", "select"), ("reply", "reply"), ("react", "react"), ("buttons", "button"),
+    ("open_media", "open"), ("forward", "forward"), ("delete", "delete"), ("write", "write"),
+    ("attach", "attach"), ("shared_media", "media"), ("help", "keys"),
 )  # fmt: skip
 _PREVIEW_HINT = (("preview", "picture"),)
 _WRITE_HINTS = "Enter send  Ctrl+Enter new line  Esc done"

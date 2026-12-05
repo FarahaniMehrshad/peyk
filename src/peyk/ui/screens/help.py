@@ -31,6 +31,7 @@ SECTIONS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("{delete}", "delete the selected message"),
         ("{copy}", "copy the selected message"),
         ("{react}", "react to the selected message, or take it back"),
+        ("{buttons}", "press a bot button under the selected message"),
         ("{forward}", "forward the selected message"),
         ("{replied_to}", "go to the message the selected reply answers"),
         ("{back}", "back to where you were before going to a message"),

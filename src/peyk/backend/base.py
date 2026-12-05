@@ -9,6 +9,7 @@ from typing import Any, BinaryIO, Protocol
 
 from peyk.models import (
     Attachment,
+    ButtonResult,
     Chat,
     Folder,
     Found,
@@ -269,6 +270,12 @@ class Backend(Protocol):
         self, chat_id: int, message_id: int, keys: tuple[str, ...]
     ) -> tuple[Reaction, ...]:
         """Make these our reactions to the message. Returns everyone's."""
+        ...
+
+    async def click_button(
+        self, chat_id: int, message_id: int, row: int, col: int
+    ) -> ButtonResult:
+        """Press an inline keyboard button. `row` and `col` start at 0."""
         ...
 
     async def refresh_reactions(self, chat_id: int, ids: list[int]) -> None:

@@ -1,0 +1,131 @@
+"""Inline bot buttons under messages."""
+
+from dataclasses import replace
+
+from driver import run
+from peyk.backend import sample
+from peyk.backend.base import BackendError, ErrorKind, MessageChanged
+from peyk.models import Button, ButtonResult, State
+from peyk.ui.screens.confirm import ChoiceScreen
+from peyk.ui.widgets.conversation import Conversation
+from peyk.ui.widgets.status import StatusBar
+
+
+def notice(d):
+    return d.screen.query_one(StatusBar).notice
+
+
+def calls(d, name):
+    return [argument for method, argument in d.backend.calls if method == name]
+
+
+def where(d, text, nth=0):
+    found = [(line.index(text), y) for y, line in enumerate(d.said()) if text in line]
+    assert found, text
+    return found[nth]
+
+
+async def click(d, text, offset=1, nth=0):
+    x, y = where(d, text, nth)
+    await d.pilot.click(Conversation, offset=(x + offset, y))
+    await d.settle()
+
+
+async def test_buttons_are_shown_under_the_message():
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.BOT)
+        lines = d.said()
+        at = next(i for i, line in enumerate(lines) if "Sunny" in line)
+        assert "[Today]" in lines[at + 1] and "[Week]" in lines[at + 1]
+        assert "[Site]" in lines[at + 2] and "[Share]" in lines[at + 2]
+
+
+async def test_clicking_a_callback_button(launched):
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.BOT)
+        await click(d, "[Today]", offset=2)
+        assert calls(d, "click_button") == [f"{sample.BOT}:100:0:0"]
+        assert "OK: Today" in notice(d)
+        assert launched == []
+
+
+async def test_clicking_a_url_button(launched):
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.BOT)
+        await click(d, "[Site]", offset=2)
+        assert calls(d, "click_button") == []
+        assert launched == ["https://example.com/weather"]
+
+
+async def test_unsupported_button_kinds():
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.BOT)
+        await click(d, "[Share]", offset=2)
+        assert calls(d, "click_button") == []
+        assert "not supported" in notice(d)
+
+
+async def test_keyboard_picks_a_button():
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.BOT)
+        await d.press("k", "b")
+        assert isinstance(d.app.screen, ChoiceScreen)
+        await d.press("1")
+        assert calls(d, "click_button") == [f"{sample.BOT}:100:0:0"]
+        assert "OK: Today" in notice(d)
+
+
+async def test_a_lone_button_needs_no_picker():
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.BOT)
+        message = replace(d.talk.messages[-1], buttons=((Button("Only", "callback"),),))
+        d.backend.emit(MessageChanged(message))
+        await d.settle()
+        await d.press("k", "b")
+        assert not isinstance(d.app.screen, ChoiceScreen)
+        assert calls(d, "click_button") == [f"{sample.BOT}:{message.id}:0:0"]
+
+
+async def test_alert_answers_open_a_dialog():
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.BOT)
+        d.backend.button_answers[(sample.BOT, 100, 0, 1)] = ButtonResult(
+            "Pick a city first.", alert=True
+        )
+        await click(d, "[Week]", offset=2)
+        assert isinstance(d.app.screen, ChoiceScreen)
+        assert "Pick a city first." in d.text()
+        await d.press("y")
+
+
+async def test_backend_errors_are_shown():
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.BOT)
+        d.backend.fail("click_button", BackendError(ErrorKind.REFUSED, "Too late."))
+        await click(d, "[Today]", offset=2)
+        assert "Too late." in notice(d)
+
+
+async def test_unsent_messages_cannot_be_clicked():
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.BOT)
+        message = replace(d.talk.messages[-1], state=State.SENDING, outgoing=True)
+        d.backend.emit(MessageChanged(message))
+        await d.settle()
+        await click(d, "[Today]", offset=2)
+        assert calls(d, "click_button") == []
+        assert "not sent yet" in notice(d)
+
+
+async def test_copy_button(copied):
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.BOT)
+        message = replace(
+            d.talk.messages[-1],
+            buttons=((Button("Copy code", "copy", "ABC-123"),),),
+        )
+        d.backend.emit(MessageChanged(message))
+        await d.settle()
+        await click(d, "[Copy code]", offset=2)
+        assert copied == ["ABC-123"]
+        assert "Copied." in notice(d)

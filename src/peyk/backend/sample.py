@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from peyk.backend import sample_files
 from peyk.models import (
     FOREVER,
+    Button,
     Chat,
     Folder,
     Kind,
@@ -227,6 +228,20 @@ def build(now: datetime | None = None) -> tuple[list[Chat], dict[int, list[Messa
     w.say(park, links, spans=(_span(links, "https://example.com/a", "link"), hidden))
     photo_messages = w.finish()
 
+    w = _Writer(BOT, now - timedelta(hours=8), minute)
+    w.say(
+        (BOT, "Weather Bot"),
+        "Sunny, 24 °C ☀️",
+        buttons=(
+            (Button("Today", "callback"), Button("Week", "callback")),
+            (
+                Button("Site", "url", "https://example.com/weather"),
+                Button("Share", "switch_inline", "weather"),
+            ),
+        ),
+    )
+    bot_messages = w.finish()
+
     def small(chat_id: int, name: str, age: timedelta, *texts: str) -> list[Message]:
         writer = _Writer(chat_id, now - age, minute)
         for text in texts:
@@ -240,7 +255,7 @@ def build(now: datetime | None = None) -> tuple[list[Chat], dict[int, list[Messa
         LONG: long_messages,
         BIG: big_messages,
         HEBREW: small(HEBREW, "דנה", timedelta(hours=3), "שלום! מה שלומך? (test)"),
-        BOT: small(BOT, "Weather Bot", timedelta(hours=8), "Sunny, 24 °C ☀️"),
+        BOT: bot_messages,
         PHOTOS: photo_messages,
         MUTED: small(MUTED, "Noisy Nick", timedelta(days=2), "hello?", "anyone?", "HELLO"),
         OLD: small(OLD, "Old Friend", timedelta(days=400), "Long time no see"),

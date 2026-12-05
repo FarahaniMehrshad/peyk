@@ -12,7 +12,18 @@ from telethon import types, utils
 from telethon.tl.custom.file import File
 
 from peyk.files import safe_name
-from peyk.models import FOREVER, Chat, Folder, Kind, Media, Message, Reaction, Reply, Span
+from peyk.models import (
+    FOREVER,
+    Button,
+    Chat,
+    Folder,
+    Kind,
+    Media,
+    Message,
+    Reaction,
+    Reply,
+    Span,
+)
 from peyk.text import format as fmt
 from peyk.text.markup import utf16_length
 from peyk.text.sanitize import sanitize_line, sanitize_map
@@ -536,6 +547,34 @@ def _forwarded(m: Any) -> str:
     return name or sanitize_line(forward.from_name or "") or "unknown"
 
 
+def _button(raw: Any) -> Button | None:
+    text = sanitize_line(getattr(raw, "text", None) or "")
+    if not text:
+        return None
+    kind = getattr(raw, "type", None)
+    if isinstance(kind, types.InlineButtonTypeCallback) and not kind.requires_password:
+        return Button(text, "callback")
+    if isinstance(kind, types.InlineButtonTypeUrl):
+        return Button(text, "url", sanitize_line(kind.url or ""))
+    if isinstance(kind, types.InlineButtonTypeSwitchInline):
+        return Button(text, "switch_inline", sanitize_line(kind.query or ""))
+    if isinstance(kind, types.InlineButtonTypeCopy):
+        return Button(text, "copy", sanitize_line(kind.copy_text or ""))
+    return Button(text, "other")
+
+
+def buttons(markup: Any) -> tuple[tuple[Button, ...], ...]:
+    """Only the glassy under-message keyboards; reply keyboards are ignored."""
+    if not isinstance(markup, types.ReplyInlineMarkup):
+        return ()
+    rows = []
+    for row in markup.rows or ():
+        cells = tuple(b for raw in (row.buttons or ()) if (b := _button(raw)))
+        if cells:
+            rows.append(cells)
+    return tuple(rows)
+
+
 def message(
     m: Any, chat_id: int, reply: Reply | None = None, names: Mapping[int, str] | None = None
 ) -> Message:
@@ -572,6 +611,7 @@ def message(
         edited=bool(m.edit_date) and not m.edit_hide,
         reactions=reactions(reacted, names or {}),
         reactions_shared=bool(reacted and reacted.min),
+        buttons=buttons(getattr(m, "reply_markup", None)),
         **common,
     )
 

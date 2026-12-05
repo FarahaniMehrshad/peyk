@@ -117,6 +117,24 @@ class Reply:
     text: str = ""
 
 
+@dataclass(frozen=True, slots=True)
+class Button:
+    """One cell of an inline keyboard under a message."""
+
+    text: str
+    kind: str  # callback, url, switch_inline, copy, other
+    data: str = ""  # url, switch query, or text to copy
+
+
+@dataclass(frozen=True, slots=True)
+class ButtonResult:
+    """What the bot answered after a callback button was clicked."""
+
+    message: str = ""
+    alert: bool = False
+    url: str = ""
+
+
 class State(Enum):
     SENT = "sent"
     SENDING = "sending"
@@ -143,6 +161,7 @@ class Message:
     silent: bool = False  # sent without sound
     reactions: tuple[Reaction, ...] = ()
     reactions_shared: bool = False  # sent to everybody alike, so `mine` is not known
+    buttons: tuple[tuple[Button, ...], ...] = ()  # rows of inline buttons
     state: State = State.SENT
     trouble: str = ""  # why it is not sent
 
