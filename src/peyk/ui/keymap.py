@@ -10,12 +10,19 @@ from peyk.text.layout_keys import to_us_key
 
 def pressed(event: Key) -> str:
     """The key as labelled on a US keyboard: "j", "?", or a name like "enter"."""
+    key = event.key
+    if "+" in key:
+        mods, _, last = key.rpartition("+")
+        if len(last) == 1:
+            # Alt+key can arrive as the layout's letter (alt+ب); Ctrl usually as ctrl+u.
+            us = to_us_key(last)
+            if us != last:
+                return f"{mods}+{us.lower()}"
+        return key
     char = event.character
-    if event.key.startswith(("alt+", "ctrl+")):
-        return event.key
     if char and len(char) == 1 and char.isprintable():
         return to_us_key(char)
-    return event.key
+    return key
 
 
 def action_for(event: Key, keys: dict[str, str]) -> str | None:

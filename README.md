@@ -54,7 +54,7 @@ command bar, where typing shows what there is.
 | Key | Action |
 |---|---|
 | `j` `k`, arrows | move in the list, or select a message |
-| `J` `K`, PgDn PgUp | ten chats, or scroll ten lines |
+| `J` `K`, PgDn PgUp, `Ctrl+D` `Ctrl+U` | ten chats, or scroll ten lines |
 | `G`, End | last chat, or newest message |
 | `h` `l` | go to the list, or to the conversation |
 | `Enter` | open the chat, or deselect the message |
@@ -92,8 +92,8 @@ The actions: `down` `up` `page_down` `page_up` `newest` `focus_list` `focus_chat
 `previous_tab` `close_tab` `close_others` `fullscreen` `deselect` `write` `reply` `edit` `delete`
 `copy` `react` `forward` `replied_to` `back` `pinned` `chat_menu` `open_media` `preview` `attach` `stickers` `gifs`
 `voice` `find_chat` `find_message` `find_sender` `command` `help` `quit` `logout`. If two have the
-same key, or one is not a key, Peyk says so and does not start. Arrows, PgUp, PgDn, End and `Ctrl+Q`
-always work; digits are for folders and tabs.
+same key, or one is not a key, Peyk says so and does not start. Arrows, PgUp, PgDn, `Ctrl+D`,
+`Ctrl+U`, End and `Ctrl+Q` always work; digits are for folders and tabs.
 
 Letters typed quickly in a row can press a key instead, like vim's `inoremap jj <Esc>`:
 

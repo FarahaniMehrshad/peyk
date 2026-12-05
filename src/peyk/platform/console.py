@@ -1,4 +1,4 @@
-"""Two repairs to how Textual reads the Windows console."""
+"""Repairs to how Textual reads the Windows console."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from typing import Any
 _KEY_EVENT = 1
 _SPARE = 8  # records kept free for completing a pair
 _WAIT = 20  # milliseconds
+_CTRL = 0x000C  # LEFT_CTRL | RIGHT_CTRL
+_ALT = 0x0003  # LEFT_ALT | RIGHT_ALT
 
 
 def fix_input() -> None:
@@ -30,7 +32,7 @@ def fix_input() -> None:
 
 
 class _Kernel32:
-    """Never splits an emoji: half of one at the end of a read ends Textual's input thread."""
+    """Fixes Textual's console reads: emoji halves, and Ctrl+letter on any layout."""
 
     def __init__(self, real: Any) -> None:
         self._real = real
@@ -47,6 +49,8 @@ class _Kernel32:
             if not self._real.ReadConsoleInputW(handle, rest, 1, byref(more)):
                 break
             read.value += more.value
+        if done and read.value:
+            _ctrl_letters_from_physical_keys(array, read.value)
         return done
 
 
@@ -58,3 +62,32 @@ def _ends_in_half(array: Any, length: int) -> bool:
             char = record.Event.KeyEvent.uChar.UnicodeChar
             return "\ud800" <= char <= "\udbff"
     return False
+
+
+def _ctrl_letters_from_physical_keys(array: Any, length: int) -> None:
+    """Ctrl+A-Z from the virtual key, not the layout's letter.
+
+    With Persian active, Ctrl+D often arrives as ی or as nothing. Textual only
+    looks at UnicodeChar, so normal-mode Ctrl+D / Ctrl+U would do nothing.
+    Windows Terminal itself falls back to the virtual key for the same reason.
+    """
+    for i in range(length):
+        record = array[i]
+        if record.EventType != _KEY_EVENT:
+            continue
+        event = record.Event.KeyEvent
+        if not event.bKeyDown:
+            continue
+        state = event.dwControlKeyState
+        if not state & _CTRL:
+            continue
+        vk = event.wVirtualKeyCode
+        if not (0x41 <= vk <= 0x5A):  # A-Z, same codes on Persian as on US
+            continue
+        char = event.uChar.UnicodeChar
+        # AltGr is Ctrl+Alt and already produced a character: leave it alone.
+        if state & _ALT and char and ord(char) >= 32:
+            continue
+        want = chr(vk & 0x1F)
+        if char != want:
+            event.uChar.UnicodeChar = want

@@ -52,6 +52,8 @@ ALIASES: dict[str, str] = {
     "arrow_up": "up",
     "pagedown": "page_down",
     "pageup": "page_up",
+    "ctrl+d": "page_down",
+    "ctrl+u": "page_up",
     "end": "newest",
     "left": "focus_list",
     "right": "focus_chat",

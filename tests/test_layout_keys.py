@@ -1,8 +1,11 @@
 import sys
 
 import pytest
+from textual.events import Key
 
+from peyk.keys import ALIASES, resolve
 from peyk.text.layout_keys import SCAN_TO_US, _installed_layouts, _lookup, _user32, to_us_key
+from peyk.ui.keymap import action_for, pressed
 
 
 def test_scan_table():
@@ -15,6 +18,22 @@ def test_scan_table():
 def test_ascii_emoji_and_unknown_characters_pass_through():
     for char in ("j", "?", ":", "👍", "ctrl+a", "", "中"):
         assert to_us_key(char) == char
+
+
+def test_ctrl_d_and_ctrl_u_are_always_page_keys():
+    assert ALIASES["ctrl+d"] == "page_down"
+    assert ALIASES["ctrl+u"] == "page_up"
+    keys = resolve({})
+    assert action_for(Key("ctrl+d", None), keys) == "page_down"
+    assert action_for(Key("ctrl+u", None), keys) == "page_up"
+
+
+def test_modifier_keys_are_read_as_us_labels(monkeypatch):
+    monkeypatch.setattr("peyk.ui.keymap.to_us_key", lambda c: {"ب": "f", "ع": "u"}.get(c, c))
+    assert pressed(Key("alt+ب", "ب")) == "alt+f"
+    assert pressed(Key("ctrl+ع", None)) == "ctrl+u"
+    assert pressed(Key("ctrl+u", None)) == "ctrl+u"
+    assert pressed(Key("ctrl+left", None)) == "ctrl+left"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="asks Windows about its keyboard layouts")
