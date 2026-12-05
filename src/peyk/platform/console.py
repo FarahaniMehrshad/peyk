@@ -11,6 +11,33 @@ _SPARE = 8  # records kept free for completing a pair
 _WAIT = 20  # milliseconds
 _CTRL = 0x000C  # LEFT_CTRL | RIGHT_CTRL
 _ALT = 0x0003  # LEFT_ALT | RIGHT_ALT
+_TITLE_MAX = 1024
+
+
+def get_title() -> str:
+    """The console window / tab title, or empty when it cannot be read."""
+    if sys.platform != "win32":
+        return ""
+    from ctypes import create_unicode_buffer, windll
+
+    buf = create_unicode_buffer(_TITLE_MAX)
+    if not windll.kernel32.GetConsoleTitleW(buf, _TITLE_MAX):
+        return ""
+    return buf.value
+
+
+def set_title(title: str) -> str:
+    """Set the tab title to `title`; return what it was (best effort)."""
+    previous = get_title()
+    if sys.platform == "win32":
+        from ctypes import windll
+
+        windll.kernel32.SetConsoleTitleW(title)
+    elif sys.stdout.isatty():
+        # OSC 0: most terminals; Windows uses SetConsoleTitleW above.
+        sys.stdout.write(f"\x1b]0;{title}\x07")
+        sys.stdout.flush()
+    return previous
 
 
 def fix_input() -> None:

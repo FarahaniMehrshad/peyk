@@ -206,10 +206,13 @@ Spoilers stay covered until you select them. They are kept in memory only. In `c
 
 ## Colours
 
-Peyk takes the colours of your terminal, including a see-through background. They are read when it
-starts, so restart it after changing the colour scheme. Other themes: `theme = "catppuccin-mocha"`
-(or `nord`, `gruvbox`, `tokyo-night`, `dracula`, `solarized-light`, ...) under `[appearance]` in
-`config.toml`.
+By default Peyk takes the colours of your terminal, including a see-through background (the palette
+is read when it starts). Other themes ship as JSON: `catppuccin-mocha`, `dracula`, `one-dark-pro`,
+`nord`, `gruvbox`, `tokyo-night`, `monokai`, `solarized-dark`, `solarized-light`, `joey`,
+`cyberdream`. Set
+`theme = "dracula"` under `[appearance]` in `config.toml`, or `:theme` inside Peyk to open the list
+(`j`/`k` move, Enter chooses). Put your own `*.json` files in the themes folder next to
+`config.toml` (same shape as the bundled ones).
 
 ## Persian, Arabic and Hebrew
 
@@ -228,6 +231,7 @@ fit the grid. A list keeps your font and adds Persian, in the profile's settings
 | What | Where |
 |---|---|
 | Settings | `%APPDATA%\peyk\config.toml` |
+| Colour themes (your own) | `%APPDATA%\peyk\themes\` |
 | API keys and proxy, encrypted | `%LOCALAPPDATA%\peyk\secrets.bin` |
 | Login, key encrypted | `%LOCALAPPDATA%\peyk\account.session` |
 | Log, redacted | `%LOCALAPPDATA%\peyk\peyk.log` |

@@ -40,8 +40,9 @@ lam_alef = "stretch"
 formatting = true
 
 [appearance]
-# terminal takes the colours of your terminal. Others: catppuccin-mocha, nord, gruvbox,
-# tokyo-night, dracula, monokai, solarized-light, ...
+# terminal takes the colours of your terminal. Others ship as JSON next to the app
+# (catppuccin-mocha, dracula, one-dark-pro, nord, ...). Add your own under themes/
+# next to this file. Inside Peyk, :theme opens the list to switch.
 theme = "terminal"
 
 [images]
@@ -160,16 +161,34 @@ def parse(text: str) -> Config:
 _HEADER = re.compile(r"\s*\[([^\]]+)\]\s*(#.*)?")
 
 
-def save_setting(path: Path, section: str, key: str, value: bool) -> None:
+def save_setting(path: Path, section: str, key: str, value: bool | str) -> None:
     """Changes one line of config.toml; everything else stays as it was written."""
-    literal = "true" if value else "false"
-    setting = re.compile(rf"(\s*{re.escape(key)}\s*=\s*)(true|false)(\s*(#.*)?)")
+    field_name, kind = _FIELDS[section, key]
+    if kind is bool:
+        if not isinstance(value, bool):
+            raise ConfigError(f"[{section}] {key} must be true or false")
+        literal = "true" if value else "false"
+        setting = re.compile(rf"(\s*{re.escape(key)}\s*=\s*)(true|false)(\s*(#.*)?)")
 
-    def change(body: str) -> tuple[bool, str | None]:
-        found = setting.fullmatch(body)
-        return (True, found.group(1) + literal + found.group(3)) if found else (False, None)
+        def change(body: str) -> tuple[bool, str | None]:
+            found = setting.fullmatch(body)
+            return (True, found.group(1) + literal + found.group(3)) if found else (False, None)
 
-    field_name = _FIELDS[section, key][0]
+    elif kind is str:
+        if not isinstance(value, str):
+            raise ConfigError(f"[{section}] {key} must be a string")
+        literal = json.dumps(value, ensure_ascii=False)
+
+        def change(body: str) -> tuple[bool, str | None]:
+            found = _setting_in(body)
+            if found is None or found[0] != key:
+                return False, None
+            indent = body[: len(body) - len(body.lstrip())]
+            return True, indent + f"{key} = {literal}" + found[1]
+
+    else:
+        raise ConfigError(f"[{section}] {key} cannot be saved")
+
     _rewrite(path, section, key, change, f"{key} = {literal}",
              lambda read: getattr(read, field_name) == value)  # fmt: skip
 

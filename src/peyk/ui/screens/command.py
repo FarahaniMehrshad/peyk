@@ -47,6 +47,7 @@ COMMANDS = (
     Command("downloads", "downloads", "show the folder with downloads"),
     Command("notifications", "notifications", "on or off, or alone to switch them",
             choices=("on", "off")),  # fmt: skip
+    Command("theme", "theme", "name: colours; alone opens the list", free=True),
     Command("map", "map", "jj esc: letters that press a key; alone lists them", free=True),
     Command("unmap", "unmap", "jj: forget what the letters press", free=True),
     Command("close", "close_tab", "close this tab", ("x",)),

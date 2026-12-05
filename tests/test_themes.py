@@ -7,16 +7,18 @@ from PIL import Image
 from textual.color import Color
 
 from driver import run
+from peyk import config as configuration
 from peyk import images
 from peyk.backend import sample
 from peyk.backend.fake import FakeBackend
-from peyk.config import Config
+from peyk.config import Config, save_setting
 from peyk.images import Box
 from peyk.platform import palette as palette_module
 from peyk.platform.graphics import Graphics
 from peyk.platform.palette import Palette, contrast, parse, readable
 from peyk.ui.app import PeykApp
-from peyk.ui.themes import terminal_theme
+from peyk.ui.themes import ThemeError, load_themes, terminal_theme, theme_from_json
+from peyk.ui.widgets.status import StatusBar
 
 
 def rgb(*values):
@@ -127,7 +129,9 @@ async def test_the_background_is_the_terminals_own(palette):
         ) < 200  # fmt: skip
 
 
-@pytest.mark.parametrize("name", ["terminal", "catppuccin-mocha", "nord", "solarized-light"])
+@pytest.mark.parametrize(
+    "name", ["terminal", "catppuccin-mocha", "dracula", "one-dark-pro", "nord", "solarized-light"]
+)
 async def test_every_screen_works_in_every_theme(name):
     async with run(config=Config(theme=name), palette=VINTAGE) as d:
         assert d.app.theme == name
@@ -144,6 +148,133 @@ async def test_an_unknown_theme_falls_back():
     async with app.run_test() as pilot:
         await pilot.pause()
         assert app.theme == "terminal"
+
+
+async def test_only_peyk_themes_are_registered():
+    async with run(palette=VINTAGE) as d:
+        names = set(d.app.available_themes)
+        assert "terminal" in names and "dracula" in names and "one-dark-pro" in names
+        assert "textual-dark" not in names and "ansi-dark" not in names
+
+
+# -- JSON themes
+
+
+def test_a_json_theme_is_read():
+    theme = theme_from_json({
+        "name": "arctic",
+        "dark": True,
+        "primary": "#88c0d0",
+        "secondary": "#81a1c1",
+        "muted": "#4c566a",
+        "on_primary": "#2e3440",
+        "edge": "#88c0d0",
+        "bar": "#3b4252",
+        "senders": ["#a3be8c", "#8fbcbb", "#ebcb8b", "#b48ead", "#5e81ac"],
+    })
+    assert theme.name == "arctic" and theme.primary == "#88c0d0"
+    assert theme.variables["text-muted"] == "#4c566a"
+    assert theme.variables["sender-0"] == "#a3be8c"
+    assert theme.variables["on-primary"] == "#2e3440"
+
+
+@pytest.mark.parametrize(
+    ("data", "said"),
+    [
+        ({}, "name"),
+        ({"name": "x", "dark": True}, "primary"),
+        ({"name": "terminal", "dark": True, "primary": "#fff"}, "reserved"),
+        ({"name": "x", "dark": True, "primary": "#fff", "senders": ["#a"]}, "senders"),
+    ],
+)
+def test_bad_json_themes(data, said):
+    with pytest.raises(ThemeError, match=said):
+        theme_from_json(data)
+
+
+def test_bundled_themes_load():
+    found = load_themes()
+    assert set(found) >= {
+        "catppuccin-mocha", "dracula", "one-dark-pro", "nord", "gruvbox",
+        "tokyo-night", "monokai", "solarized-dark", "solarized-light", "joey",
+        "cyberdream",
+    }
+
+
+def test_a_user_theme_overrides_a_bundled_one(tmp_path):
+    folder = tmp_path / "themes"
+    folder.mkdir()
+    (folder / "dracula.json").write_text(
+        '{"name": "dracula", "dark": true, "primary": "#abcdef"}', encoding="utf-8"
+    )
+    (folder / "mine.json").write_text(
+        '{"name": "mine", "dark": false, "primary": "#112233", "background": "#ffffff"}',
+        encoding="utf-8",
+    )
+    (folder / "broken.json").write_text("{", encoding="utf-8")
+    found = load_themes(folder)
+    assert found["dracula"].primary == "#abcdef"
+    assert found["mine"].name == "mine" and not found["mine"].dark
+    assert "broken" not in found
+
+
+def test_theme_is_saved_in_config(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text('[appearance]\ntheme = "terminal"   # mine\n', encoding="utf-8")
+    save_setting(path, "appearance", "theme", "dracula")
+    assert path.read_text(encoding="utf-8") == '[appearance]\ntheme = "dracula"   # mine\n'
+    assert configuration.load(path).theme == "dracula"
+
+
+# -- :theme
+
+
+async def test_theme_command_opens_picker_and_switches(tmp_path):
+    from peyk.ui.screens.theme_picker import ThemePicker
+
+    path = tmp_path / "config.toml"
+    path.write_text('[appearance]\ntheme = "terminal"\n', encoding="utf-8")
+    async with run(config=Config(theme="terminal"), palette=VINTAGE) as d:
+        d.screen._config_path = path
+        await d.press(":", *"theme", "enter")
+        assert isinstance(d.app.screen, ThemePicker)
+        assert "dracula" in d.text() and "• terminal" in d.text()
+        await d.press("escape")
+        assert not isinstance(d.app.screen, ThemePicker)
+
+        await d.press(":", *"theme", "enter")
+        names = sorted(d.app.available_themes)
+        steps = names.index("dracula") - names.index("terminal")
+        for _ in range(abs(steps)):
+            await d.press("j" if steps > 0 else "k")
+        await d.press("enter")
+        assert d.app.theme == "dracula"
+        assert d.screen.query_one(StatusBar).notice == "Theme dracula, also next time."
+        assert configuration.load(path).theme == "dracula"
+
+        await d.press(":", *"theme dracula", "enter")
+        assert d.screen.query_one(StatusBar).notice == "Theme is already dracula."
+        await d.press(":", *"theme no-such", "enter")
+        assert d.screen.query_one(StatusBar).notice == "No theme 'no-such'."
+
+
+async def test_theme_picker_digit_shortcut():
+    from peyk.ui.screens.theme_picker import ThemePicker
+
+    async with run(config=Config(theme="terminal"), palette=VINTAGE) as d:
+        await d.press(":", *"theme", "enter")
+        assert isinstance(d.app.screen, ThemePicker)
+        names = sorted(d.app.available_themes)
+        await d.press(str(names.index("nord") + 1))
+        assert d.app.theme == "nord"
+        assert d.screen.query_one(StatusBar).notice == "Theme nord until Peyk ends."
+
+
+async def test_theme_without_config_path():
+    async with run(config=Config(theme="terminal"), palette=VINTAGE) as d:
+        await d.press(":", *"theme nord", "enter")
+        assert d.app.theme == "nord"
+        assert d.screen.query_one(StatusBar).notice == "Theme nord until Peyk ends."
 
 
 # -- transparent pictures on a background we do not know

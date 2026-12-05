@@ -1,0 +1,19 @@
+{
+  "name": "dracula",
+  "dark": true,
+  "primary": "#bd93f9",
+  "secondary": "#ff79c6",
+  "accent": "#ffb86c",
+  "warning": "#f1fa8c",
+  "error": "#ff5555",
+  "success": "#50fa7b",
+  "foreground": "#f8f8f2",
+  "background": "#282a36",
+  "surface": "#44475a",
+  "panel": "#6272a4",
+  "muted": "#6272a4",
+  "on_primary": "#282a36",
+  "edge": "#bd93f9",
+  "bar": "#44475a",
+  "senders": ["#50fa7b", "#8be9fd", "#f1fa8c", "#ff79c6", "#bd93f9"]
+}

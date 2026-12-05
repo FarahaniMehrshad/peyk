@@ -19,6 +19,7 @@ from peyk.text import format as fmt
 from peyk.ui.alerts import Alerts
 from peyk.ui.screens.reactions import ReactionPicker
 from peyk.ui.screens.stickers import StickerPicker
+from peyk.ui.screens.theme_picker import ThemePicker
 from peyk.ui.screens.writing import Draft
 from peyk.ui.widgets.divider import Divider
 
@@ -238,6 +239,40 @@ class Extras(_Base):
             self._flash(f"Notifications {state} until Peyk ends: config.toml {error}.")
             return
         self._flash(f"Notifications {state}, also next time.")
+
+    def do_theme(self, wanted: str = "") -> None:
+        """`wanted`: theme name; nothing opens the picker."""
+        if not wanted:
+            names = sorted(self.app.available_themes)
+            if not names:
+                self._flash("No themes.")
+                return
+            self.app.push_screen(ThemePicker(names, self.app.theme), self._theme_picked)
+            return
+        self._apply_theme(wanted.lower())
+
+    def _theme_picked(self, name: str | None) -> None:
+        if name is not None:
+            self._apply_theme(name)
+
+    def _apply_theme(self, wanted: str) -> None:
+        if wanted not in self.app.available_themes:
+            self._flash(f"No theme '{wanted}'.")
+            return
+        if wanted == self.app.theme:
+            self._flash(f"Theme is already {wanted}.")
+            return
+        self.app.theme = wanted
+        self.app.sync_no_color_filter()
+        if self._config_path is None:
+            self._flash(f"Theme {wanted} until Peyk ends.")
+            return
+        try:
+            config.save_setting(self._config_path, "appearance", "theme", wanted)
+        except config.ConfigError as error:
+            self._flash(f"Theme {wanted} until Peyk ends: config.toml {error}.")
+            return
+        self._flash(f"Theme {wanted}, also next time.")
 
     # -- maps: letters that press a key, like vim's :inoremap
 
