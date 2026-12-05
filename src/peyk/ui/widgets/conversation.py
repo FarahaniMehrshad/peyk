@@ -126,6 +126,13 @@ class Conversation(Widget):
             super().__init__()
             self.messages = messages
 
+    class Selected(UiMessage):
+        """The highlighted message changed; `message_id` is None when cleared."""
+
+        def __init__(self, message_id: int | None) -> None:
+            super().__init__()
+            self.message_id = message_id
+
     def __init__(
         self,
         options: TextOptions,
@@ -671,6 +678,7 @@ class Conversation(Widget):
         if message_id != self.selected:
             self.selected = message_id
             self.rebuild()
+            self.post_message(self.Selected(message_id))
 
     def _block(self, message_id: int) -> Block | None:
         return next((b for b in self._blocks if b.id == message_id), None)

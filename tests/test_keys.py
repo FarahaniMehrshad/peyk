@@ -168,6 +168,59 @@ async def test_unbound_actions_are_still_in_the_command_bar():
         assert "Moving" in d.text()
 
 
+async def test_status_hints_follow_selection():
+    from peyk.ui.widgets.status import StatusBar
+
+    async with run() as d:
+        bar = d.screen.query_one(StatusBar)
+        assert "reply" not in bar.hints and "move" in bar.hints
+        await d.open(sample.SARA)
+        assert "write" in bar.hints and "reply" not in bar.hints
+        await d.press("k")
+        assert d.talk.selected_message is not None
+        assert "reply" in bar.hints and "react" in bar.hints
+        assert "media" in bar.hints and "write" in bar.hints
+        await d.press("escape")
+        if d.talk.selected_message is not None:
+            await d.press("escape")
+        assert d.talk.selected_message is None
+        assert "write" in bar.hints and "reply" not in bar.hints
+
+
+async def test_status_hints_add_picture_when_media_selected():
+    from peyk.ui.widgets.status import StatusBar
+
+    async with run() as d:
+        await d.open(sample.PHOTOS)
+        bar = d.screen.query_one(StatusBar)
+        await d.press("k")  # select newest; Photo Club ends with a link, keep going
+        while d.talk.selected_message and not (
+            d.talk.selected_message.media
+            and d.talk.selected_message.media.picture
+            and d.talk.selected_message.media.id
+        ):
+            await d.press("k")
+        assert "picture" in bar.hints
+
+
+def test_status_bar_packs_what_fits():
+    from peyk.ui.widgets.status import _pack
+
+    assert _pack("j/k move  i write  r reply", 20) == "j/k move  i write"
+    assert _pack("j/k move  i write", 5) == ""
+    assert _pack("j/k move", 8) == "j/k move"
+    assert _pack("", 40) == ""
+
+
+async def test_narrow_status_still_shows_some_hints():
+    from peyk.ui.widgets.status import StatusBar
+
+    async with run(size=(48, 20)) as d:
+        bar = d.screen.query_one(StatusBar)
+        assert bar.hints
+        assert "move" in d.text() or "j/k" in d.text() or "j" in bar.hints
+
+
 # -- maps: letters that press a key, like vim's inoremap jj <Esc>
 
 
