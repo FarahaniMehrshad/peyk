@@ -34,8 +34,26 @@ class StatusBar(Widget):
             )
         if self.notice:
             left.append(f"  {self.notice}", "yellow")
-        gap = width - left.cell_len - Text(self.hints).cell_len
-        if gap >= 2:
-            left.append(" " * gap + self.hints)
+        packed = _pack(self.hints, width - left.cell_len - 2)
+        if packed:
+            gap = width - left.cell_len - Text(packed).cell_len
+            left.append(" " * gap + packed)
         left.truncate(width, overflow="ellipsis")
         return left
+
+
+def _pack(hints: str, room: int) -> str:
+    """As many hint segments (split on two spaces) as fit in `room`, left first."""
+    if room < 1 or not hints:
+        return ""
+    shown: list[str] = []
+    used = 0
+    for part in hints.split("  "):
+        if not part:
+            continue
+        need = Text(part).cell_len + (2 if shown else 0)
+        if used + need > room:
+            break
+        shown.append(part)
+        used += need
+    return "  ".join(shown)

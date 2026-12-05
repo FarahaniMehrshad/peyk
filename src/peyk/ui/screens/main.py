@@ -62,13 +62,19 @@ READ_DELAY = 0.8
 NOTICE_TIME = 6
 MAX_BOX_ROWS = 8
 _LIST_HINTS = (
-    ("down up", "move"), ("open", "open"), ("find_chat", "find"), ("help", "keys"),
-    ("quit", "quit"),
+    ("down up", "move"), ("open", "open"), ("find_chat", "find"), ("chat_menu", "chat"),
+    ("help", "keys"), ("quit", "quit"),
 )  # fmt: skip
-_CHAT_HINTS = (
-    ("down up", "select"), ("write", "write"), ("reply", "reply"), ("react", "react"),
-    ("open_media", "open"), ("attach", "attach"), ("help", "keys"),
+_CHAT_IDLE_HINTS = (
+    ("down up", "select"), ("write", "write"), ("attach", "attach"),
+    ("shared_media", "media"), ("help", "keys"),
 )  # fmt: skip
+_MESSAGE_HINTS = (
+    ("down up", "select"), ("reply", "reply"), ("react", "react"), ("open_media", "open"),
+    ("forward", "forward"), ("delete", "delete"), ("write", "write"), ("attach", "attach"),
+    ("shared_media", "media"), ("help", "keys"),
+)  # fmt: skip
+_PREVIEW_HINT = (("preview", "picture"),)
 _WRITE_HINTS = "Enter send  Ctrl+Enter new line  Esc done"
 
 
@@ -413,7 +419,24 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
             status.mode, status.hints = "WRITE", _WRITE_HINTS
         else:
             status.mode = ""
-            status.hints = hints(self._keys, *(_CHAT_HINTS if self.in_chat else _LIST_HINTS))
+            status.hints = hints(self._keys, *self._status_hint_parts())
+
+    def _status_hint_parts(self) -> tuple[tuple[str, str], ...]:
+        if not self.in_chat:
+            return _LIST_HINTS
+        message = self.conversation.selected_message
+        if message is None:
+            return _CHAT_IDLE_HINTS
+        parts = list(_MESSAGE_HINTS)
+        media = message.media
+        if media and media.picture and media.id:
+            parts.insert(4, _PREVIEW_HINT[0])  # after open
+        return tuple(parts)
+
+    @on(Conversation.Selected)
+    def _selection_changed(self) -> None:
+        if not self._gone:
+            self._show_mode()
 
     def on_descendant_focus(self) -> None:
         self._focus_moved()
