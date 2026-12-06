@@ -595,6 +595,11 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
 
     def on_key(self, event: events.Key) -> None:
         key = pressed(event)
+        if key == "ctrl+c" and self.conversation.selected_text:
+            event.stop()
+            event.prevent_default()
+            self.do_copy()
+            return
         action = action_for(event, self._keys)
         if len(key) == 1 and key in "0123456789":
             event.stop()

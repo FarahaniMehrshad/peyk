@@ -17,6 +17,7 @@ from peyk.platform import clipboard, notify
 from peyk.store import is_channel_id
 from peyk.text import format as fmt
 from peyk.ui.alerts import Alerts
+from peyk.ui.screens.button_picker import ButtonPicker
 from peyk.ui.screens.confirm import Answer, ChoiceScreen
 from peyk.ui.screens.reactions import ReactionPicker
 from peyk.ui.screens.stickers import StickerPicker
@@ -77,25 +78,18 @@ class Extras(_Base):
         if message.state is not State.SENT:
             self._flash("That message is not sent yet.")
             return
-        flat = [(r, c, button) for r, row in enumerate(message.buttons) for c, button in enumerate(row)]
+        flat = [
+            (r, c, button) for r, row in enumerate(message.buttons) for c, button in enumerate(row)
+        ]
         if len(flat) == 1:
             row, col, _ = flat[0]
             self._press_button(message, row, col)
             return
-        answers = [
-            Answer(str(i + 1), button.text, f"{row}:{col}")
-            for i, (row, col, button) in enumerate(flat[:9])
-        ]
+        def chosen(value: tuple[int, int] | None) -> None:
+            if value is not None:
+                self._press_button(message, *value)
 
-        def chosen(value: str | None) -> None:
-            if value:
-                row_s, _, col_s = value.partition(":")
-                self._press_button(message, int(row_s), int(col_s))
-
-        self.app.push_screen(
-            ChoiceScreen("Which button?", answers, options=self._options, stacked=True),
-            chosen,
-        )
+        self.app.push_screen(ButtonPicker(flat, self._options, self._keys), chosen)
 
     @on(Conversation.ButtonClicked)
     def _button_clicked(self, event: Conversation.ButtonClicked) -> None:

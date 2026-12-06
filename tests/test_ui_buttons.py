@@ -6,8 +6,10 @@ from driver import run
 from peyk.backend import sample
 from peyk.backend.base import BackendError, ErrorKind, MessageChanged
 from peyk.models import Button, ButtonResult, State
+from peyk.ui.screens.button_picker import ButtonPicker
 from peyk.ui.screens.confirm import ChoiceScreen
 from peyk.ui.widgets.conversation import Conversation
+from peyk.ui.widgets.results import ResultList
 from peyk.ui.widgets.status import StatusBar
 
 
@@ -69,10 +71,44 @@ async def test_keyboard_picks_a_button():
     async with run(size=(120, 40)) as d:
         await d.open(sample.BOT)
         await d.press("k", "b")
-        assert isinstance(d.app.screen, ChoiceScreen)
+        picker = d.app.screen
+        assert isinstance(picker, ButtonPicker)
+        frame = picker.query_one(".frame").region
+        assert abs(2 * frame.x + frame.width - picker.size.width) <= 1
+        assert abs(2 * frame.y + frame.height - picker.size.height) <= 1
         await d.press("1")
         assert calls(d, "click_button") == [f"{sample.BOT}:100:0:0"]
         assert "OK: Today" in notice(d)
+
+
+async def test_picker_reaches_buttons_beyond_the_first_nine():
+    async with run(size=(70, 16)) as d:
+        await d.open(sample.BOT)
+        buttons = tuple(
+            tuple(Button(f"Option {i + 1:02d}", "callback") for i in range(start, start + 3))
+            for start in range(0, 21, 3)
+        )
+        message = replace(d.talk.messages[-1], buttons=buttons)
+        d.backend.emit(MessageChanged(message))
+        await d.settle()
+        await d.press("k", "b")
+        picker = d.app.screen
+        assert isinstance(picker, ButtonPicker)
+        assert len(picker.results.entries) == 21
+        assert picker.results.page < 21
+        await d.press(*("j" for _ in range(9)), "enter")
+        assert calls(d, "click_button") == [f"{sample.BOT}:{message.id}:3:0"]
+
+        await d.press("b", "end")
+        picker = d.app.screen
+        assert isinstance(picker, ButtonPicker)
+        results = picker.results
+        last = next(
+            y for y in range(results.size.height) if "Option 21" in results.render_line(y).text
+        )
+        await d.pilot.click(ResultList, offset=(2, last))
+        await d.settle()
+        assert calls(d, "click_button")[-1] == f"{sample.BOT}:{message.id}:6:2"
 
 
 async def test_a_lone_button_needs_no_picker():
@@ -82,7 +118,7 @@ async def test_a_lone_button_needs_no_picker():
         d.backend.emit(MessageChanged(message))
         await d.settle()
         await d.press("k", "b")
-        assert not isinstance(d.app.screen, ChoiceScreen)
+        assert not isinstance(d.app.screen, ButtonPicker)
         assert calls(d, "click_button") == [f"{sample.BOT}:{message.id}:0:0"]
 
 

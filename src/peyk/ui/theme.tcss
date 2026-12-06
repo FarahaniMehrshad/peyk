@@ -60,7 +60,7 @@ ChoiceScreen, ReactionPicker, RecordScreen, ThemePicker {
 
 /* Colours of the terminal cannot be mixed with others. */
 ChoiceScreen:ansi, ReactionPicker:ansi, Finder:ansi, HelpScreen:ansi, FilePicker:ansi, CommandScreen:ansi,
-StickerPicker:ansi, RecordScreen:ansi, ThemePicker:ansi {
+StickerPicker:ansi, RecordScreen:ansi, ThemePicker:ansi, ButtonPicker:ansi {
     background: transparent;
 }
 
@@ -143,7 +143,7 @@ StickerPicker:ansi, RecordScreen:ansi, ThemePicker:ansi {
     height: 1;
 }
 
-Finder, HelpScreen, FilePicker, StickerPicker, MediaBrowser {
+Finder, HelpScreen, FilePicker, StickerPicker, MediaBrowser, ButtonPicker {
     align: center middle;
     background: $background 60%;
 }
