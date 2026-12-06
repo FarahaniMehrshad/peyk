@@ -592,7 +592,7 @@ class TelegramBackend:
         common: dict[str, Any] = {
             "peer": target,
             "message": text,
-            "entities": convert.entities(text, spans),
+            "entities": await self._mention_entities(convert.entities(text, spans)),
             "reply_to": types.InputReplyToMessage(thread) if thread else None,
             "random_id": token,
         }
@@ -679,17 +679,27 @@ class TelegramBackend:
         return message
 
     async def edit(
-        self, chat_id: int, message_id: int, text: str, formatting: bool = True
+        self,
+        chat_id: int,
+        message_id: int,
+        text: str,
+        formatting: bool = True,
+        *,
+        mentions: tuple[Span, ...] | None = None,
     ) -> Message:
         client = self._need_client()
         raw = await self._call(client.get_messages(chat_id, ids=message_id))
         if raw is None:
             raise BackendError(ErrorKind.REFUSED, "That message no longer exists.")
         kept, ranges = convert.own_ranges(raw.message or "", raw.entities)
-        revised = markup.revise(raw.message or "", ranges, text, formatting)
+        revised = markup.revise(raw.message or "", ranges, text, formatting, mentions or ())
         entities = convert.entities(revised.text, revised.spans)
         for entity, place in zip(kept, revised.carried, strict=True):
-            if place:
+            if place and not (
+                mentions is not None and isinstance(
+                    entity, (types.MessageEntityMentionName, types.InputMessageEntityMentionName)
+                )
+            ):
                 entities.append(convert.moved(entity, revised.text, place))
         entities.sort(key=lambda e: (e.offset, -e.length))
         links = (types.MessageEntityUrl, types.MessageEntityTextUrl)
@@ -699,7 +709,7 @@ class TelegramBackend:
             peer,
             message_id,
             message=revised.text,
-            entities=entities,
+            entities=await self._mention_entities(entities),
             no_webpage=True if had_link and raw.media is None else None,
         )
         try:
@@ -1172,15 +1182,44 @@ class TelegramBackend:
                 found.append(chat)
         return found
 
-    async def members(self, chat_id: int, query: str) -> list[User]:
+    async def members(self, chat_id: int, query: str, *, for_mention: bool = False) -> list[User]:
         client = self._need_client()
+        filters = (
+            {"filter": types.ChannelParticipantsMentions(q=query or None)}
+            if for_mention and utils.resolve_id(chat_id)[1] is types.PeerChannel
+            else {"search": query}
+        )
         try:
-            people = await self._call(client.get_participants(chat_id, limit=50, search=query))
+            people = await self._call(client.get_participants(chat_id, limit=50, **filters))
         except BackendError as error:
             if error.kind is ErrorKind.REFUSED:  # members of channels are private
                 return []
             raise
-        return [User(p.id, convert.name_of(p), convert.username_of(p)) for p in people]
+        return [
+            User(p.id, convert.name_of(p), convert.username_of(p))
+            for p in people
+            if not for_mention
+            or (isinstance(p, types.User) and not p.deleted and not p.is_self and p.id != self._me)
+        ]
+
+    async def _mention_entities(self, entities: list[Any]) -> list[Any]:
+        for i, entity in enumerate(entities):
+            if not isinstance(entity, types.MessageEntityMentionName):
+                continue
+            try:
+                user = utils.get_input_user(await self._peer(entity.user_id))
+            except BackendError as error:
+                if not isinstance(error.__cause__, (ValueError, TypeError)):
+                    raise
+                raise BackendError(
+                    ErrorKind.REFUSED, "Could not resolve a mentioned user."
+                ) from error
+            except TypeError as error:
+                raise BackendError(
+                    ErrorKind.REFUSED, "Could not resolve a mentioned user."
+                ) from error
+            entities[i] = types.InputMessageEntityMentionName(entity.offset, entity.length, user)
+        return entities
 
     async def search(
         self, query: str, chat_id: int | None = None, sender_id: int | None = None

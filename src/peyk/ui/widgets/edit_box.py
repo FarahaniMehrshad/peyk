@@ -13,6 +13,7 @@ from textual.strip import Strip
 from textual.widget import Widget
 
 from peyk.keys import MAP_LONGEST
+from peyk.models import Span
 from peyk.text.bidi import VisualLine
 from peyk.text.editor import Editor
 from peyk.text.layout_keys import to_us_key
@@ -44,6 +45,9 @@ class EditBox(Widget, can_focus=True):
             return self.box
 
     class Changed(_FromBox):
+        pass
+
+    class Moved(_FromBox):
         pass
 
     class Submitted(_FromBox):
@@ -93,10 +97,15 @@ class EditBox(Widget, can_focus=True):
     def multiline(self) -> bool:
         return self.max_rows > 1
 
-    def set(self, text: str) -> None:
+    def set(self, text: str, mentions: tuple[Span, ...] = ()) -> None:
         self._typed = ""
-        self.editor.set(text)
+        self.editor.set(text, mentions)
         self._show()
+
+    def complete_mention(self, start: int, end: int, label: str, space: str, user_id: int) -> None:
+        self._typed = ""
+        self.editor.complete_mention(start, end, label, space, user_id)
+        self._changed()
 
     def set_header(self, header: str) -> None:
         if header != self.header:
@@ -259,6 +268,7 @@ class EditBox(Widget, can_focus=True):
             return self.multiline
         if self._move(key):
             self._show()
+            self.post_message(self.Moved(self))
             return True
         return self._change(key, char) or self._type(key, char, typed)
 
@@ -311,11 +321,11 @@ class EditBox(Widget, can_focus=True):
             key = "ctrl+backspace"  # plain Backspace is 0x7f
         if key not in actions or (key == "ctrl+k" and not self.multiline):
             return False
-        before = self.text
-        if key in ("backspace", "ctrl+h") and not before:
+        before = self.text, edit.mentions
+        if key in ("backspace", "ctrl+h") and not self.text:
             self.post_message(self.Emptied(self))
         actions[key]()
-        if self.text != before:
+        if (self.text, edit.mentions) != before:
             self._changed()
         return True
 

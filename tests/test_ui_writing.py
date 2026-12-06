@@ -11,12 +11,13 @@ from peyk.backend import sample
 from peyk.backend.base import BackendError, ErrorKind, Link, MessagesRemoved
 from peyk.backend.fake import FakeBackend
 from peyk.config import Config
-from peyk.models import Kind, Message, State
+from peyk.models import Kind, Message, Span, State, User
 from peyk.text.bidi import ZWNJ
 from peyk.ui.screens import main as main_module
 from peyk.ui.screens.confirm import ChoiceScreen
 from peyk.ui.screens.main import MainScreen
 from peyk.ui.screens.writing import deletions
+from peyk.ui.widgets.results import ResultList
 from peyk.ui.widgets.status import StatusBar
 
 REFUSED = BackendError(ErrorKind.REFUSED, "You cannot write in this chat.")
@@ -61,6 +62,68 @@ async def test_write_and_send():
         assert d.screen.store.chats[sample.SARA].last.text == "hello jk /?:"
         await d.press("escape", "k")
         assert d.talk.selected is not None and box(d).text == ""
+
+
+async def test_group_mentions_filter_and_insert_without_sending():
+    backend = FakeBackend()
+
+    async def members(chat_id, query, *, for_mention=False):
+        assert chat_id == sample.GROUP and for_mention
+        return [User(50, "Reza"), User(52, "Mina K.", "minak")]
+
+    backend.members = members
+    async with run(backend=backend) as d:
+        await d.open(sample.GROUP)
+        await d.press("i")
+        await typed(d, "Hi @")
+        results = d.screen.query_one("#mentions", ResultList)
+        assert results.display
+        assert [entry.title for entry in results.entries] == ["Reza", "Mina K."]
+        assert results.size.height == 2
+        await d.press("down", "tab")
+        assert box(d).text == "Hi @minak " and not results.display and not sends(d)
+        await typed(d, "@Re")
+        assert [entry.title for entry in results.entries] == ["Reza"]
+        await d.pilot.click("#mentions", offset=(3, 0))
+        await d.settle()
+        assert box(d).has_focus and box(d).text == "Hi @minak Reza "
+        await d.open(sample.SARA)
+        await d.open(sample.GROUP)
+        d.screen.do_write()
+        await d.press("enter")
+        sent = last(d, sample.GROUP)
+        assert sent.text == "Hi @minak Reza"
+        assert sent.spans == (Span(10, 14, "mention", user_id=50),)
+        await d.press("escape", "e", "home")
+        await typed(d, "Hello. ")
+        await d.press("enter")
+        edited = last(d, sample.GROUP)
+        assert edited.text == "Hello. Hi @minak Reza"
+        assert edited.spans == (Span(17, 21, "mention", user_id=50),)
+
+
+async def test_mention_picker_closes_and_leaves_plain_at_text():
+    async with run() as d:
+        await d.open(sample.GROUP)
+        await d.press("i")
+        await typed(d, "@")
+        results = d.screen.query_one("#mentions", ResultList)
+        assert results.display
+        await d.press("escape")
+        assert not results.display and box(d).has_focus
+        await d.press("backspace")
+        await typed(d, "@")
+        assert results.display
+        await d.press("escape")
+        await d.press("enter")
+        assert last(d, sample.GROUP).text == "@"
+        await typed(d, "mail@example")
+        assert not results.display
+        await d.open(sample.SARA)
+        d.screen.do_write()
+        await d.settle()
+        await typed(d, "@")
+        assert not results.display
 
 
 async def test_persian_with_zwnj_is_sent_unchanged():

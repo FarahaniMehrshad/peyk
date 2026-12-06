@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import os
 import sys
 import tempfile
 from dataclasses import replace
+from typing import TYPE_CHECKING
 
 from peyk import __version__
 from peyk import config as configuration
 from peyk.instance import AlreadyRunning, InstanceLock
 from peyk.paths import Paths
+
+if TYPE_CHECKING:
+    from peyk.ui.app import PeykApp
 
 
 def _arguments(argv: list[str] | None) -> argparse.Namespace:
@@ -25,6 +30,16 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
         help="run offline on made-up data; 'login' starts at the sign-in screen",
     )
     return parser.parse_args(argv)
+
+
+def _run_app(app: PeykApp) -> None:
+    if sys.platform != "win32":
+        app.run()
+        return
+
+    from peyk.platform.windows_loop import WindowsEventLoop
+
+    asyncio.run(app.run_async(), loop_factory=WindowsEventLoop)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -57,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
         fake = FakeBackend(signed_in=arguments.demo == "main", chatter=8.0)
         with tempfile.TemporaryDirectory(prefix="peyk-demo-", ignore_cleanup_errors=True) as folder:
             config = replace(config, folder=folder)
-            PeykApp(config, None, backend=fake, graphics=pictures, palette=colours).run()
+            _run_app(PeykApp(config, None, backend=fake, graphics=pictures, palette=colours))
         return 0
 
     from peyk import logs
@@ -74,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         logs.setup(paths.log)
         notifier.start()
-        PeykApp(
+        app = PeykApp(
             config,
             paths,
             factory=lambda secrets, proxy: TelegramBackend(
@@ -83,7 +98,8 @@ def main(argv: list[str] | None = None) -> int:
             graphics=pictures,
             palette=colours,
             notifier=notifier,
-        ).run()
+        )
+        _run_app(app)
     finally:
         lock.release()
     return 0

@@ -33,6 +33,7 @@ class Span:
     end: int
     kind: str  # bold, italic, underline, strike, code, pre, spoiler, quote, link, mention, tag
     url: str = ""  # of a link; for "pre", the language
+    user_id: int = 0  # for mentions by display name
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,12 +6,15 @@ right-to-left line Left moves on and Right moves back.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from unicodedata import bidirectional, category
 
+from peyk.models import Span
 from peyk.text.bidi import ZWNJ, LamAlef, Mode, VisualLine, boundaries, layout
 
 UNDO_STEPS = 200
 _EMOJI_MARKS = frozenset({*map(chr, range(0xFE00, 0xFE10)), chr(0x20E3)})
+type Snapshot = tuple[str, int, tuple[Span, ...]]
 
 
 class Editor:
@@ -19,13 +22,14 @@ class Editor:
         self._mode: Mode = mode
         self._lam_alef: LamAlef = lam_alef
         self.text = ""
+        self.mentions: tuple[Span, ...] = ()
         self.caret = 0
         self.width = 40
         self._goal: int | None = None  # screen column that up and down aim for
         self._rows: list[VisualLine] = []
         self._rows_key: tuple[str, int] | None = None
-        self._undo: list[tuple[str, int]] = []
-        self._redo: list[tuple[str, int]] = []
+        self._undo: list[Snapshot] = []
+        self._redo: list[Snapshot] = []
         self._last_edit = ""
 
     # -- layout -------------------------------------------------------------
@@ -176,9 +180,10 @@ class Editor:
 
     # -- editing ------------------------------------------------------------
 
-    def set(self, text: str) -> None:
+    def set(self, text: str, mentions: tuple[Span, ...] = ()) -> None:
         """Replace everything, forgetting the past."""
         self.text = text
+        self.mentions = mentions
         self._undo.clear()
         self._redo.clear()
         self._go(len(text))
@@ -188,12 +193,28 @@ class Editor:
             return
         # Typing is undone a word at a time, everything else step by step.
         if not (kind == "type" and self._last_edit == "type"):
-            self._undo.append((self.text, self.caret))
+            self._undo.append(self._snapshot())
             del self._undo[:-UNDO_STEPS]
         self._redo.clear()
+        self._splice(start, end, new)
+        self._last_edit = "" if kind == "type" and new.isspace() else kind
+
+    def _splice(self, start: int, end: int, new: str) -> None:
+        shift = len(new) - (end - start)
+        self.mentions = tuple(
+            span
+            if span.end <= start
+            else replace(span, start=span.start + shift, end=span.end + shift)
+            for span in self.mentions
+            if span.end <= start or span.start >= end
+        )
         self.text = self.text[:start] + new + self.text[end:]
         self._go(start + len(new))
-        self._last_edit = "" if kind == "type" and new.isspace() else kind
+
+    def complete_mention(self, start: int, end: int, label: str, space: str, user_id: int) -> None:
+        self._replace(start, end, label + space, "mention")
+        if user_id:
+            self.mentions += (Span(start, start + len(label), "mention", user_id=user_id),)
 
     def insert(self, text: str) -> None:
         kind = "type" if len(text) == 1 else "paste"
@@ -204,9 +225,8 @@ class Editor:
         start = self.caret - len(typed)
         if start < 0 or self.text[start : self.caret] != typed:
             return False
-        self.text = self.text[:start] + self.text[self.caret :]
-        self._go(start)
-        if self._undo and self._undo[-1] == (self.text, self.caret):
+        self._splice(start, self.caret, "")
+        if self._undo and self._undo[-1] == self._snapshot():
             self._undo.pop()  # it was all that step held
         self._last_edit = ""
         return True
@@ -251,10 +271,13 @@ class Editor:
     def redo(self) -> None:
         self._restore(self._redo, self._undo)
 
-    def _restore(self, source: list[tuple[str, int]], other: list[tuple[str, int]]) -> None:
+    def _snapshot(self) -> Snapshot:
+        return self.text, self.caret, self.mentions
+
+    def _restore(self, source: list[Snapshot], other: list[Snapshot]) -> None:
         if source:
-            other.append((self.text, self.caret))
-            self.text, caret = source.pop()
+            other.append(self._snapshot())
+            self.text, caret, self.mentions = source.pop()
             self._go(caret)
 
 

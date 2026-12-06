@@ -42,6 +42,7 @@ _SPANS: dict[type, str] = {
     types.MessageEntityEmail: "link",
     types.MessageEntityMention: "mention",
     types.MessageEntityMentionName: "mention",
+    types.InputMessageEntityMentionName: "mention",
     types.MessageEntityHashtag: "tag",
     types.MessageEntityCashtag: "tag",
     types.MessageEntityBotCommand: "tag",
@@ -261,7 +262,9 @@ def text_and_spans(text: str, entities: Any) -> tuple[str, tuple[Span, ...]]:
         end = where[units[min(max(entity.offset + entity.length, 0), last)]]
         if start < end:
             url = sanitize_line(getattr(entity, "url", "") or "")
-            spans.append(Span(start, end, kind, url))
+            user = getattr(entity, "user_id", 0)
+            user_id = user if isinstance(user, int) else getattr(user, "user_id", 0)
+            spans.append(Span(start, end, kind, url, user_id))
     return clean, tuple(spans)
 
 
@@ -276,6 +279,8 @@ def entities(text: str, spans: Iterable[Span]) -> list[Any]:
                 made.append(types.MessageEntityTextUrl(start, length, span.url))
             case "pre":
                 made.append(types.MessageEntityPre(start, length, span.url))
+            case "mention":
+                made.append(types.MessageEntityMentionName(start, length, span.user_id))
             case _:
                 made.append(_SENT[span.kind](start, length))
     return made

@@ -4,6 +4,10 @@ run_test() does not, so these tests recreate what App.run() does.
 """
 
 import asyncio
+import signal
+import socket
+import sys
+from threading import Timer
 
 import pytest
 from telethon import functions
@@ -93,3 +97,45 @@ async def test_app_started_for_real_uses_lazy_tasks():
     app = PeykApp(Config(), None, backend=Probe())
     await app.run_async(headless=True)
     assert seen == [None]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows proactor wakeup sockets")
+@pytest.mark.parametrize("failure", ["reset", "eof"])
+def test_windows_loop_restores_thread_wakeups(failure, monkeypatch):
+    from peyk.platform.windows_loop import WindowsEventLoop
+
+    errors = []
+
+    async def probe():
+        loop = asyncio.get_running_loop()
+        loop.set_exception_handler(lambda _, context: errors.append(context))
+        await asyncio.sleep(0)  # let the initial wakeup read start
+        old_reader, old_writer = loop._ssock, loop._csock
+        if failure == "reset":
+            recv = loop._proactor.recv
+
+            def reset_old_socket(sock, size):
+                if sock is old_reader:
+                    raise ConnectionResetError(0, "Connection reset", None, 10054)
+                return recv(sock, size)
+
+            monkeypatch.setattr(loop._proactor, "recv", reset_old_socket)
+            loop._write_to_self()
+        else:
+            old_writer.shutdown(socket.SHUT_WR)
+
+        entered = asyncio.Event()
+        input_thread = Timer(0.05, loop.call_soon_threadsafe, (entered.set,))
+        input_thread.start()
+        try:
+            await asyncio.wait_for(entered.wait(), 2)
+        finally:
+            input_thread.join()
+
+        assert old_reader.fileno() == old_writer.fileno() == -1
+        registered = signal.set_wakeup_fd(-1)
+        signal.set_wakeup_fd(registered)
+        assert registered == loop._csock.fileno()
+
+    asyncio.run(probe(), loop_factory=WindowsEventLoop)
+    assert not errors

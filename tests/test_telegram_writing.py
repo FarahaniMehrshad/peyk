@@ -288,3 +288,25 @@ async def test_members(rig):
     refusal = errors.ChatAdminRequiredError(None)
     client.replies[functions.channels.GetParticipantsRequest] = refusal
     assert await backend.members(CHANNEL, "sa") == []
+
+
+async def test_named_mention_search_and_send(rig):
+    backend, client = rig
+    client.replies[functions.channels.GetParticipantsRequest] = types.channels.ChannelParticipants(
+        count=1, participants=[types.ChannelParticipant(SARA, DATE)], **PEOPLE
+    )
+    assert [user.id for user in await backend.members(CHANNEL, "sa", for_mention=True)] == [SARA]
+    request = client.requests[-1]
+    assert isinstance(request.filter, types.ChannelParticipantsMentions)
+    assert request.filter.q == "sa"
+
+    client.replies[functions.messages.SendMessageRequest] = types.UpdateShortSentMessage(
+        id=9, pts=1, pts_count=1, date=DATE, out=True,
+        entities=[types.MessageEntityMentionName(3, 4, SARA)],
+    )  # fmt: skip
+    span = Span(2, 6, "mention", user_id=SARA)
+    sent = await backend.send(CHANNEL, "\U0001f44d Sara", (span,), 0, 77)
+    (entity,) = client.requests[-1].entities
+    assert isinstance(entity, types.InputMessageEntityMentionName)
+    assert (entity.offset, entity.length, entity.user_id.user_id) == (3, 4, SARA)
+    assert sent.spans == (span,)

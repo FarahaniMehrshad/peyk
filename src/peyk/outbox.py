@@ -43,7 +43,7 @@ class Outbox:
         self._progress = progress
         self._queues: dict[int, list[Message]] = {}
         self._tokens: dict[int, int] = {}
-        self._typed: dict[int, str] = {}
+        self._typed: dict[int, tuple[str, tuple[Span, ...]]] = {}
         self._tries: dict[int, int] = {}
         self._attachments: dict[int, Attachment | VoiceNote] = {}
         self._ready: dict[int, Media] = {}  # stickers and GIFs: on Telegram already
@@ -75,6 +75,8 @@ class Outbox:
         attachment: Attachment | VoiceNote | None = None,
         ready: Media | None = None,
         comment_to: int = 0,
+        *,
+        mentions: tuple[Span, ...] = (),
     ) -> Message:
         """`typed` is the text with its formatting marks. `ready`: a sticker or GIF.
 
@@ -100,7 +102,7 @@ class Outbox:
         if comment_to:
             self._comments[message.id] = comment_to
         self._tokens[message.id] = secrets.randbits(63) or 1
-        self._typed[message.id] = typed
+        self._typed[message.id] = typed, mentions
         self._queues.setdefault(chat_id, []).append(message)
         self._changed(chat_id)
         self._go(chat_id)
@@ -126,13 +128,13 @@ class Outbox:
 
     def take_back(
         self, chat_id: int, message_id: int
-    ) -> tuple[str, Reply | None, Attachment | None] | None:
+    ) -> tuple[str, Reply | None, Attachment | None, tuple[Span, ...]] | None:
         """As it was typed, for editing."""
-        typed = self._typed.get(message_id, "")
+        typed, mentions = self._typed.get(message_id, ("", ()))
         attachment = self._attachments.get(message_id)
         assert not isinstance(attachment, VoiceNote)
         message = self.discard(chat_id, message_id)
-        return (typed, message.reply, attachment) if message else None
+        return (typed, message.reply, attachment, mentions) if message else None
 
     def _forget(self, message: Message) -> None:
         queue = self._queues[message.chat_id]

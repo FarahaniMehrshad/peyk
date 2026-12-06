@@ -123,6 +123,11 @@ StickerPicker:ansi, RecordScreen:ansi, ThemePicker:ansi, ButtonPicker:ansi {
     padding: 0 1;
 }
 
+#mentions {
+    display: none;
+    background: $panel;
+}
+
 .quote {
     color: $text-muted;
     margin-top: 1;

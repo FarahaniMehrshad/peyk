@@ -265,9 +265,15 @@ class Backend(Protocol):
         ...
 
     async def edit(
-        self, chat_id: int, message_id: int, text: str, formatting: bool = True
+        self,
+        chat_id: int,
+        message_id: int,
+        text: str,
+        formatting: bool = True,
+        *,
+        mentions: tuple[Span, ...] | None = None,
     ) -> Message:
-        """Keeps the formatting the message had. With `formatting`, typed marks add more."""
+        """Keep old formatting. Explicit `mentions` replace the old named mentions."""
         ...
 
     async def delete(self, chat_id: int, ids: list[int], for_everyone: bool) -> None: ...
@@ -335,7 +341,8 @@ class Backend(Protocol):
         """Contacts and chats the user knows, whether or not they are in the list."""
         ...
 
-    async def members(self, chat_id: int, query: str) -> list[User]: ...
+    async def members(self, chat_id: int, query: str, *, for_mention: bool = False) -> list[User]:
+        ...
 
     def search(
         self, query: str, chat_id: int | None = None, sender_id: int | None = None

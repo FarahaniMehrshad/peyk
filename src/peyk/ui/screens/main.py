@@ -43,12 +43,12 @@ from peyk.ui.screens.finding import Finding
 from peyk.ui.screens.managing import Managing
 from peyk.ui.screens.media import MediaActions
 from peyk.ui.screens.voice import VoiceMessages
-from peyk.ui.screens.writing import Draft, Writing
+from peyk.ui.screens.writing import ComposeBox, Draft, Writing
 from peyk.ui.widgets.chat_list import ChatList
 from peyk.ui.widgets.conversation import Conversation
 from peyk.ui.widgets.divider import Divider
-from peyk.ui.widgets.edit_box import EditBox
 from peyk.ui.widgets.pin_bar import PinBar
+from peyk.ui.widgets.results import ResultList
 from peyk.ui.widgets.status import StatusBar
 from peyk.ui.widgets.strips import TextOptions
 from peyk.ui.widgets.tabs import Tab, TabBar
@@ -169,7 +169,8 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
                     self._options, id="messages", gallery=self.gallery if self._inline else None
                 )
                 yield Divider(self._options)
-                yield EditBox(self._options, id="compose", max_rows=MAX_BOX_ROWS)
+                yield ResultList(self._options, id="mentions")
+                yield ComposeBox(self._options, MAX_BOX_ROWS, self._mention_key)
         yield StatusBar()
 
     @property
@@ -449,6 +450,8 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
 
     def _focus_moved(self) -> None:
         if not self._gone:
+            if not self.box.has_focus:
+                self._close_mentions()
             self._show_mode()
             if self.active is not None:
                 self._show_header()
@@ -569,6 +572,9 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
 
     def on_screen_resume(self) -> None:
         self._read_soon()
+
+    def on_screen_suspend(self) -> None:
+        self._close_mentions()
 
     def _read_now(self) -> None:
         """Mark as read only what is really in front of the user."""
