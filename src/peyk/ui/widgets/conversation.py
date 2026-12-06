@@ -11,9 +11,10 @@ from dataclasses import dataclass
 from datetime import timedelta
 from functools import partial
 
+from rich.segment import Segment
 from rich.style import Style
 from textual import events
-from textual.geometry import Region
+from textual.geometry import Offset, Region
 from textual.message import Message as UiMessage
 from textual.strip import Strip
 from textual.timer import Timer
@@ -57,6 +58,22 @@ class Block:
     lines: list[Strip]
     start: int = 0  # line number from the top
     picture: Place | None = None
+    text: BodyText | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class BodyText:
+    message: Message
+    first: int  # first text row within the block
+    lines: list[VisualLine]
+
+
+@dataclass(slots=True)
+class TextSelection:
+    message: Message
+    origin: Offset
+    anchor: tuple[int, int]
+    bounds: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,8 +90,10 @@ class Place:
 
 
 class Conversation(Widget):
+    ALLOW_SELECT = False  # We draw our own lines, with offsets into the original text.
     COMPONENT_CLASSES = {
-        "msg--selected", "msg--bar", "msg--dim", "msg--me", "msg--reply", "msg--media",
+        "msg--selected", "msg--text-selection", "msg--bar", "msg--dim", "msg--me",
+        "msg--reply", "msg--media",
         "msg--service", "msg--separator", "msg--unread", "msg--ticks",
         "msg--reaction", "msg--reaction-mine", "msg--button", "msg--comments",
         "msg--trouble", "msg--code", "msg--link", "msg--mention", "msg--spoiler", "msg--quote",
@@ -83,6 +102,7 @@ class Conversation(Widget):
     DEFAULT_CSS = """
     Conversation { height: 1fr; }
     Conversation > .msg--selected { background: $surface; }
+    Conversation > .msg--text-selection { color: $on-primary; background: $primary; }
     Conversation > .msg--bar { color: $primary; }
     Conversation > .msg--dim { color: $text-muted; }
     Conversation > .msg--me { color: $primary; text-style: bold; }
@@ -173,6 +193,8 @@ class Conversation(Widget):
         self.history: History | None = None
         self.pending: list[Message] = []  # not sent yet
         self.selected: int | None = None
+        self._text_selection: TextSelection | None = None
+        self._dragged = False
         self.lines_up = 0
         self.note = ""
         self.failed_hints = ""  # what can be done about a message that was not sent
@@ -186,6 +208,7 @@ class Conversation(Widget):
     # -- content ------------------------------------------------------------
 
     def open(self, chat: Chat, history: History, pending: list[Message]) -> None:
+        self._clear_text_selection()
         self.chat, self.history, self.pending = chat, history, pending
         self.selected, self.lines_up, self.note = None, 0, ""
         self.unread_from = chat.read_inbox if chat.unread else 0
@@ -195,6 +218,7 @@ class Conversation(Widget):
             self._show_unread()
 
     def close(self, note: str = "") -> None:
+        self._clear_text_selection()
         self.chat = self.history = self.selected = None
         self.pending = []
         self.lines_up, self.note = 0, note
@@ -237,6 +261,14 @@ class Conversation(Widget):
     @property
     def selected_message(self) -> Message | None:
         return next((m for m in self.messages if m.id == self.selected), None)
+
+    @property
+    def selected_text(self) -> str:
+        selection = self._text_selection
+        if selection and selection.bounds:
+            start, end = selection.bounds
+            return selection.message.text[start:end]
+        return ""
 
     def older_loaded(self) -> None:
         self.rebuild()
@@ -288,11 +320,14 @@ class Conversation(Widget):
                     self._push(Block(0, [self._separator("Unread", "unread")]))
                     previous = None
             header = self._needs_header(message, previous)
-            lines, place = self._message_lines(message, header, previous)
-            self._push(Block(message.id, lines, picture=place))
+            self._push(self._message_block(message, header, previous))
             previous = message
         if self.selected is not None and self._block(self.selected) is None:
             self.selected = None
+        if selection := self._text_selection:
+            block = self._block(selection.message.id)
+            if not block or not block.text or block.text.message.text != selection.message.text:
+                self._clear_text_selection()
         self._repaint()
 
     def _push(self, block: Block) -> None:
@@ -324,9 +359,9 @@ class Conversation(Widget):
         line = "─" * side + label + "─" * max(0, width - side - len(label))
         return row.add(line[:width], min(width, len(line)), self._style(style)).strip()
 
-    def _message_lines(
+    def _message_block(
         self, message: Message, header: bool, previous: Message | None
-    ) -> tuple[list[Strip], Place | None]:
+    ) -> Block:
         assert self.chat
         selected = message.id == self.selected
         read = message.state is State.SENT and message.id <= self.chat.read_outbox
@@ -355,7 +390,7 @@ class Conversation(Widget):
         selected: bool,
         read: bool,
         progress: str,
-    ) -> tuple[list[Strip], Place | None]:
+    ) -> Block:
         assert self.chat
         width = self.size.width
         base = self.rich_style
@@ -372,7 +407,7 @@ class Conversation(Widget):
         if message.service:
             text, cells = self._options.fit(message.text, width - GUTTER * 2)
             row = start().space(max(0, (width - GUTTER * 2 - cells) // 2))
-            return [row.add(text, cells, self._style("service")).strip()], None
+            return Block(message.id, [row.add(text, cells, self._style("service")).strip()])
 
         mine = message.outgoing
         if header and gap:
@@ -413,8 +448,13 @@ class Conversation(Widget):
         if media and box:
             picture_at = len(body)
             body.extend(self._picture_lines(media, box, hidden, background))
+        body_text = None
         if message.text:
-            body.extend(self._text_lines(message, room, selected))
+            visual_lines = layout(
+                message.text, room, self._options.mode, lam_alef=self._options.lam_alef
+            )
+            body_text = BodyText(message, len(lines) + len(body), visual_lines)
+            body.extend(self._text_lines(message, visual_lines, selected))
         if not body:
             simple("(empty message)", "dim")
         if message.comments is not None:
@@ -441,7 +481,7 @@ class Conversation(Widget):
             if i == picture_at and media and box:
                 place = Place(message, media, box, len(lines), hidden, background, indent)
             lines.append(row.strip())
-        return lines, place
+        return Block(message.id, lines, picture=place, text=body_text)
 
     def _backdrop(self, style: Style) -> Backdrop:
         if style.bgcolor is None or style.bgcolor.triplet is None:
@@ -522,9 +562,7 @@ class Conversation(Widget):
         row.add(stamp, len(stamp), self._style("dim"))
         row.add(ticks, len(ticks), self._style(style))
 
-    def _text_lines(self, message: Message, room: int, selected: bool):
-        options = self._options
-        lines = layout(message.text, room, options.mode, lam_alef=options.lam_alef)
+    def _text_lines(self, message: Message, lines: list[VisualLine], selected: bool):
         kinds: list[set[str]] | None = None
         links: list[int] = []  # for each character, where its link starts, or -1
         if message.spans:
@@ -614,12 +652,52 @@ class Conversation(Widget):
                 row = Row(width, self.rich_style)
                 text, cells = self._options.fit(self.note, width - GUTTER)
                 return row.space(GUTTER).add(text, cells, self._style("unread")).strip()
-            y += 1 if self._blocks else 0
-        line = self._total - self.lines_up - height + y
-        if line < 0 or line >= self._total:
+        line = self._screen_line(y)
+        block = self._block_at(line)
+        if block is None:
             return Strip.blank(width, self.rich_style)
-        block = self._blocks[bisect_right(self._starts, line) - 1]
-        return block.lines[line - block.start]
+        row = line - block.start
+        strip = block.lines[row]
+        selection = self._text_selection
+        if selection and selection.bounds and block.id == selection.message.id and block.text:
+            body = block.text
+            if 0 <= row - body.first < len(body.lines):
+                return self._highlight(strip, body, body.lines[row - body.first], selection.bounds)
+        return strip
+
+    def _text_column(self, body: BodyText, line: VisualLine) -> int:
+        room = self.size.width - GUTTER - SIDE
+        return GUTTER + (max(0, room - line.width) if body.message.outgoing or line.rtl else 0)
+
+    def _highlight(
+        self, strip: Strip, body: BodyText, line: VisualLine, bounds: tuple[int, int]
+    ) -> Strip:
+        start, end = bounds
+        if end <= line.start or start >= line.end:
+            return strip
+        column = self._text_column(body, line)
+        # A logical range can cover several separated runs on a mixed-direction row.
+        cuts = []
+        highlighted = False
+        for cell in line.cells:
+            if cell.width:
+                inside = cell.start < end and start < cell.end
+                if inside != highlighted:
+                    cuts.append(column)
+                    highlighted = inside
+                column += cell.width
+        if highlighted:
+            cuts.append(column)
+        style = self.get_component_rich_style("msg--text-selection")
+        parts = strip.divide([*cuts, strip.cell_length])
+        return Strip(
+            (
+                segment
+                for i, part in enumerate(parts)
+                for segment in Segment.apply_style(part, post_style=style if i % 2 else None)
+            ),
+            strip.cell_length,
+        )
 
     def render_lines(self, crop) -> list[Strip]:
         strips = super().render_lines(crop)
@@ -735,6 +813,8 @@ class Conversation(Widget):
         return had
 
     def _select(self, message_id: int | None) -> None:
+        if self._text_selection and self._text_selection.message.id != message_id:
+            self._clear_text_selection()
         if message_id != self.selected:
             self.selected = message_id
             self.rebuild()
@@ -824,6 +904,89 @@ class Conversation(Widget):
 
     # -- mouse
 
+    def _screen_line(self, y: int) -> int:
+        return self._view[0] + y + bool(self.note and self._blocks)
+
+    def _block_at(self, line: int) -> Block | None:
+        if 0 <= line < self._total:
+            return self._blocks[bisect_right(self._starts, line) - 1]
+        return None
+
+    def _clicked_block(self, y: int) -> Block | None:
+        if self.note and y == self.size.height - 1:
+            return None
+        return self._block_at(self._screen_line(y))
+
+    def _clear_text_selection(self) -> None:
+        if self._text_selection:
+            self._text_selection = None
+            if self.app.mouse_captured is self:
+                self.release_mouse()
+
+    def _text_at(self, block: Block, point: Offset, *, clamp: bool) -> tuple[int, int] | None:
+        body = block.text
+        if body is None:
+            return None
+        row = self._screen_line(point.y) - block.start - body.first
+        if row < 0:
+            return (0, 0) if clamp else None
+        if row >= len(body.lines):
+            end = len(body.message.text)
+            return (end, end) if clamp else None
+        line = body.lines[row]
+        column = point.x - self._text_column(body, line)
+        if 0 <= column < line.width:
+            for cell in line.cells:
+                if column < cell.width:
+                    return cell.start, cell.end
+                column -= cell.width
+        if clamp:
+            index = line.index_at(column)
+            return index, index
+        return None
+
+    def on_mouse_down(self, event: events.MouseDown) -> None:
+        if event.button != 1:
+            return
+        had_selection = bool(self.selected_text)
+        self._clear_text_selection()
+        self._dragged = False
+        if had_selection:
+            self._repaint()
+        block = self._clicked_block(event.y)
+        if block and block.text:
+            if anchor := self._text_at(block, event.offset, clamp=False):
+                self._text_selection = TextSelection(block.text.message, event.offset, anchor)
+                self.capture_mouse()
+
+    def _extend_selection(self, point: Offset) -> None:
+        selection = self._text_selection
+        if selection is None or (point == selection.origin and not self._dragged):
+            return
+        block = self._block(selection.message.id)
+        if block is None:
+            return
+        extent = self._text_at(block, point, clamp=True)
+        if extent is None:
+            return
+        self._dragged = True
+        bounds = min(selection.anchor[0], extent[0]), max(selection.anchor[1], extent[1])
+        if bounds != selection.bounds:
+            selection.bounds = bounds
+            self._select(block.id)
+            self._repaint()
+
+    def on_mouse_move(self, event: events.MouseMove) -> None:
+        if self.app.mouse_captured is self:
+            self._extend_selection(event.offset)
+
+    def on_mouse_up(self, event: events.MouseUp) -> None:
+        if event.button == 1 and self.app.mouse_captured is self:
+            self._extend_selection(event.offset)
+            self.release_mouse()
+            if not self._dragged:
+                self._clear_text_selection()
+
     def on_mouse_scroll_down(self, event: events.MouseScrollDown) -> None:
         event.stop()
         self.scroll_lines(-3)
@@ -833,21 +996,23 @@ class Conversation(Widget):
         self.scroll_lines(3)
 
     def on_click(self, event: events.Click) -> None:
-        line = self._view[0] + event.y
-        if 0 <= line < self._total:
-            block = self._blocks[bisect_right(self._starts, line) - 1]
-            if block.id:
-                # Before selecting: that shows spoilers, and what was hidden was not clicked.
-                meta = self.screen.get_style_at(event.screen_x, event.screen_y).meta
-                link = meta.get(LINK)
-                button = meta.get(BUTTON)
-                self._select(block.id)
-                message = next((m for m in self.messages if m.id == block.id), None)
-                if message is None:
-                    return
-                if isinstance(button, int):
-                    row, col = unpack_button(button)
-                    self.post_message(self.ButtonClicked(message, row, col))
-                elif isinstance(link, int):
-                    self.post_message(self.LinkClicked(message, link))
+        if event.button == 1 and self._dragged:
+            event.stop()
+            return
+        block = self._clicked_block(event.y)
+        if block is None or not block.id:
+            return
+        # Read the clicked style before selecting the message reveals its spoilers.
+        meta = self.screen.get_style_at(event.screen_x, event.screen_y).meta
+        link = meta.get(LINK)
+        button = meta.get(BUTTON)
+        self._select(block.id)
+        message = self.selected_message
+        if message is None:
+            return
+        if isinstance(button, int):
+            row, col = unpack_button(button)
+            self.post_message(self.ButtonClicked(message, row, col))
+        elif isinstance(link, int):
+            self.post_message(self.LinkClicked(message, link))
 

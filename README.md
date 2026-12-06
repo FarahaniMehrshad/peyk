@@ -64,7 +64,9 @@ command bar, where typing shows what there is.
 | `f` | fullscreen |
 | `i` `r` `e` | write, reply to the selected message, edit it (or your last one) |
 | `d` `y` | delete (asks first), copy |
+| Mouse drag, `Ctrl+C` or `y` | highlight and copy part of a message |
 | `+` | react to the selected message, or take it back |
+| `b` | choose a bot button with arrows and Enter, or click it |
 | `F` | forward the selected message |
 | `u` | go to the message the selected reply answers |
 | `Ctrl+O` | back to where you were before going to a reply, a pinned message or a search result |

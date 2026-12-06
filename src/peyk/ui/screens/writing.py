@@ -412,11 +412,14 @@ class Writing(_Base):
         self._event(MessagesRemoved(chat_id, (message_id,)))
 
     def do_copy(self) -> None:
-        message = self._selected_or_complain("copy")
-        if message:
+        text = self.conversation.selected_text
+        if not text:
+            message = self._selected_or_complain("copy")
+            if message is None:
+                return
             text = message.text or fmt.body(message)
-            copied = clipboard.copy(text)
-            self._flash("Copied." if copied else "The clipboard is in use by another program.")
+        copied = clipboard.copy(text)
+        self._flash("Copied." if copied else "The clipboard is in use by another program.")
 
     # -- helpers
 
