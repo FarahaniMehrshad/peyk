@@ -18,7 +18,7 @@ class Backend:
         self.sends = []
         self.failures = []
 
-    async def send(self, chat_id, text, spans, reply_to, token, uploaded=None):
+    async def send(self, chat_id, text, spans, reply_to, token, uploaded=None, comment_to=0):
         self.sends.append((chat_id, text, token))
         await asyncio.sleep(0)
         if self.failures and (failure := self.failures.pop(0)):
@@ -122,7 +122,7 @@ async def test_discarding_a_waiting_message_frees_the_next(rig):
     message = rig.add("a")
     rig.add("b")
     await rig.settle()
-    assert rig.outbox.take_back(1, message.id) == ("a", None, None)
+    assert rig.outbox.take_back(1, message.id) == ("a", None, None, ())
     await rig.settle()
     assert rig.texts() == ["a", "b"] and rig.outbox.unsent == 0
 

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -11,16 +14,19 @@ from textual import on
 from peyk import files
 from peyk.backend.base import BackendError, MessageAdded, MessageChanged, MessagesRemoved
 from peyk.keys import hints, pretty
-from peyk.models import Attachment, Chat, Kind, Message, Reply, State
+from peyk.models import Attachment, Chat, Kind, Message, Reply, Span, State, User
 from peyk.outbox import FIRST_ID
 from peyk.platform import clipboard
 from peyk.store import is_channel_id
 from peyk.text import format as fmt
 from peyk.text import markup
+from peyk.text.match import ranked
 from peyk.text.sanitize import sanitize_line
 from peyk.ui.screens.confirm import Answer, ChoiceScreen
 from peyk.ui.widgets.divider import Divider
 from peyk.ui.widgets.edit_box import EditBox
+from peyk.ui.widgets.results import Entry, ResultList
+from peyk.ui.widgets.strips import TextOptions
 
 if TYPE_CHECKING:
     from peyk.ui.screens.main import MainScreen as _Base
@@ -31,6 +37,20 @@ log = logging.getLogger(__name__)
 MAX_LENGTH = 4096
 MAX_CAPTION = 1024
 _CAPTIONED = frozenset({"photo", "video", "gif", "voice", "audio", "document"})
+_MENTION = re.compile(r"(?<![\w@./:+-])@([\w\u200c\u200d]*)\Z")
+_MENTION_TAIL = re.compile(r"[\w\u200c\u200d]*")
+_MENTION_ROWS = 5
+
+
+class ComposeBox(EditBox):
+    def __init__(
+        self, options: TextOptions, max_rows: int, mention_key: Callable[[str], bool]
+    ) -> None:
+        super().__init__(options, id="compose", max_rows=max_rows)
+        self._mention_key = mention_key
+
+    def _act(self, key: str, char: str | None, typed: str = "") -> bool:
+        return self._mention_key(key) or super()._act(key, char, typed)
 
 
 @dataclass(slots=True)
@@ -38,11 +58,12 @@ class Draft:
     """What is being written in one chat."""
 
     text: str = ""
+    mentions: tuple[Span, ...] = ()
     reply: Reply | None = None
     attachment: Attachment | None = None
     edit_id: int = 0
     comment_to: int = 0  # channel post id when leaving a comment
-    stash: tuple[str, Reply | None] = ("", None)  # put aside while editing
+    stash: tuple[str, Reply | None, tuple[Span, ...]] = ("", None, ())
     saving: bool = False
 
     @property
@@ -56,8 +77,8 @@ class Draft:
         return MAX_CAPTION if self.attachment and not self.edit_id else MAX_LENGTH
 
     def stop_editing(self) -> None:
-        self.text, self.reply = self.stash
-        self.edit_id, self.stash, self.saving = 0, ("", None), False
+        self.text, self.reply, self.mentions = self.stash
+        self.edit_id, self.stash, self.saving = 0, ("", None, ()), False
 
 
 def editable(message: Message) -> bool:
@@ -91,6 +112,9 @@ def _described(attachment: Attachment) -> str:
 
 
 class Writing(_Base):
+    _mention_request: tuple[int, int, str] | None = None
+    _dismissed_mention: tuple[int, int, str] | None = None
+
     @property
     def box(self) -> EditBox:
         return self.query_one("#compose", EditBox)
@@ -112,6 +136,8 @@ class Writing(_Base):
 
     def _show_draft(self) -> None:
         """Make the box match the open chat."""
+        self._close_mentions()
+        self._dismissed_mention = None
         box, chat = self.box, self._chat
         box.display = self.query_one(Divider).display = chat is not None
         self._show_typing()
@@ -121,8 +147,8 @@ class Writing(_Base):
         if not box.can_focus and box.has_focus:
             self.set_focus(None)
         box.frozen = self.draft.saving
-        if box.text != self.draft.text:
-            box.set(self.draft.text)
+        if (box.text, box.editor.mentions) != (self.draft.text, self.draft.mentions):
+            box.set(self.draft.text, self.draft.mentions)
         self._show_header()
 
     def _show_header(self) -> None:
@@ -163,8 +189,10 @@ class Writing(_Base):
     def _draft_changed(self) -> None:
         if self.active is not None:
             self.draft.text = self.box.text
+            self.draft.mentions = self.box.editor.mentions
             self._show_header()
             self._tell_typing()
+            self._update_mentions()
 
     @on(EditBox.Left, "#compose")
     def _stop_writing(self) -> None:
@@ -173,6 +201,7 @@ class Writing(_Base):
     @on(EditBox.Clicked, "#compose")
     def _box_clicked(self) -> None:
         self.do_write()
+        self._update_mentions()
 
     def do_write(self) -> None:
         if not self.in_chat and self.chat_list.selected not in (None, self.active):
@@ -187,6 +216,111 @@ class Writing(_Base):
             self._arrange()
             self.box.focus()
 
+    # -- mentions -----------------------------------------------------------
+
+    @property
+    def _mentions(self) -> ResultList:
+        return self.query_one("#mentions", ResultList)
+
+    def _mention_context(self) -> tuple[int, int, str] | None:
+        chat = self._chat
+        if (
+            not chat
+            or chat.kind is not Kind.GROUP
+            or not self.writing
+            or self.app.screen is not self
+            or self.box.frozen
+        ):
+            return None
+        editor = self.box.editor
+        match = _MENTION.search(editor.text, 0, editor.caret)
+        if match:
+            start = match.start(1) - 1
+            if not any(span.start <= start < span.end for span in editor.mentions):
+                return chat.id, start, match[1]
+        return None
+
+    @on(EditBox.Moved, "#compose")
+    def _update_mentions(self) -> None:
+        request = self._mention_context()
+        if request is not None and request == self._dismissed_mention:
+            return
+        self._dismissed_mention = None
+        if request == self._mention_request:
+            return
+        self._close_mentions()
+        if request is not None:
+            self._mention_request = request
+            self.run_worker(self._find_mentions(request), group="mentions", exclusive=True)
+
+    async def _find_mentions(self, request: tuple[int, int, str]) -> None:
+        chat_id, _, query = request
+        if query:
+            await asyncio.sleep(0.12)
+        try:
+            people = await self._backend.members(chat_id, query, for_mention=True)
+        except BackendError as error:
+            log.info("mention lookup failed: %s", error.kind.name)
+            return
+        if request is not self._mention_request or request != self._mention_context():
+            return
+        people = ranked(query, people, lambda user: (user.name, user.username))
+        entries = [
+            Entry(
+                user.name or f"@{user.username}",
+                user,
+                who=f"@{user.username}" if user.name and user.username else "",
+            )
+            for user in people
+            if user.name or user.username
+        ]
+        if entries:
+            results = self._mentions
+            results.show(entries)
+            results.styles.height = min(_MENTION_ROWS, len(entries))
+            results.display = True
+
+    def _close_mentions(self) -> None:
+        if self._mention_request is not None:
+            self._mention_request = None
+            self.workers.cancel_group(self, "mentions")
+            self._mentions.display = False
+
+    def _mention_key(self, key: str) -> bool:
+        request = self._mention_request
+        if request is None or not self._mentions.display or request != self._mention_context():
+            return False
+        if key == "escape":
+            self._close_mentions()
+            self._dismissed_mention = request
+            return True
+        if key in ("up", "down"):
+            self._mentions.move(-1 if key == "up" else 1)
+        elif key in ("enter", "tab"):
+            self._choose_mention()
+        else:
+            return False
+        return True
+
+    @on(ResultList.Chosen)
+    def _choose_mention(self) -> None:
+        request = self._mention_request
+        if request is None or request != self._mention_context() or not self._mentions.display:
+            return
+        entry = self._mentions.chosen
+        if entry is None or not isinstance(entry.value, User):
+            return
+        user = entry.value
+        editor = self.box.editor
+        tail = _MENTION_TAIL.match(editor.text, editor.caret)
+        assert tail is not None
+        end = tail.end()
+        label = f"@{user.username}" if user.username else user.name
+        self._close_mentions()
+        space = " " if end == len(editor.text) else ""
+        self.box.complete_mention(request[1], end, label, space, 0 if user.username else user.id)
+        self._dismissed_mention = self._mention_context()
+
     # -- sending ------------------------------------------------------------
 
     @on(EditBox.Submitted, "#compose")
@@ -198,7 +332,7 @@ class Writing(_Base):
             self._start_saving()
             return
         marks = None if self._formatting else [False] * len(draft.text)
-        parsed = markup.parse(draft.text, marks)
+        parsed = markup.parse(draft.text, marks, draft.mentions)
         if not parsed.text and not draft.attachment:
             return
         length = markup.utf16_length(parsed.text)
@@ -207,13 +341,14 @@ class Writing(_Base):
             return
         me = self._me.id if self._me else 0
         typed, reply, attachment = draft.text, draft.reply, draft.attachment
-        comment_to = draft.comment_to
+        comment_to, mentions = draft.comment_to, draft.mentions
         draft.text, draft.reply, draft.attachment, draft.comment_to = "", None, None, 0
+        draft.mentions = ()
         self._show_draft()
         self._told_typing.pop(self.active, None)
         self.outbox.add(
             self.active, parsed.text, parsed.spans, reply, me, typed, attachment,
-            comment_to=comment_to,
+            comment_to=comment_to, mentions=mentions,
         )  # fmt: skip
         self.do_newest()
 
@@ -290,8 +425,9 @@ class Writing(_Base):
             return
         if draft.edit_id != message.id:
             if not draft.edit_id:
-                draft.stash = (draft.text, draft.reply)
+                draft.stash = (draft.text, draft.reply, draft.mentions)
             draft.edit_id, draft.text, draft.reply = message.id, message.text, None
+            draft.mentions = tuple(span for span in message.spans if span.user_id)
         self.conversation.deselect()
         self._show_draft()
         self.do_write()
@@ -310,7 +446,7 @@ class Writing(_Base):
         if taken is None:
             self._flash("It is being sent right now.")
             return
-        self.draft.text, self.draft.reply, self.draft.attachment = taken
+        self.draft.text, self.draft.reply, self.draft.attachment, self.draft.mentions = taken
         self._show_draft()
         self.do_write()
 
@@ -332,7 +468,7 @@ class Writing(_Base):
     async def _save(self, chat_id: int, draft: Draft) -> None:
         try:
             message = await self._backend.edit(
-                chat_id, draft.edit_id, draft.text, self._formatting
+                chat_id, draft.edit_id, draft.text, self._formatting, mentions=draft.mentions
             )
         except BackendError as error:
             draft.saving = False

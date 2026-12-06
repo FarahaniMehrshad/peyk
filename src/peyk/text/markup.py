@@ -7,7 +7,7 @@ identifiers such as a__b or file__name.py are left alone.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
 from peyk.models import Span
@@ -27,17 +27,19 @@ class Parsed:
     where: list[int]  # for each index of the input (and its end), where it went
 
 
-def parse(text: str, typed: list[bool] | None = None) -> Parsed:
+def parse(text: str, typed: list[bool] | None = None, mentions: tuple[Span, ...] = ()) -> Parsed:
     """With `typed`, only characters flagged there can be marks."""
-    return _Scanner(text, typed).run()
+    return _Scanner(text, typed, mentions).run()
 
 
 class _Scanner:
-    def __init__(self, text: str, typed: list[bool] | None) -> None:
+    def __init__(self, text: str, typed: list[bool] | None, mentions: tuple[Span, ...]) -> None:
         self.text = text
         self.typed = typed
         self.drop = [False] * len(text)
-        self.spans: list[Span] = []
+        self.spans = list(mentions)
+        self.mentions = {span.start: span.end for span in mentions}
+        self.mentioned = {i for span in mentions for i in range(span.start, span.end)}
         self.closings: set[int] = set()
 
     def run(self) -> Parsed:
@@ -47,13 +49,17 @@ class _Scanner:
         return self._finish()
 
     def _is_mark(self, start: int, end: int) -> bool:
-        return self.typed is None or all(self.typed[start:end])
+        return not self.mentioned.intersection(range(start, end)) and (
+            self.typed is None or all(self.typed[start:end])
+        )
 
     def _remove(self, start: int, end: int) -> None:
         self.drop[start:end] = [True] * (end - start)
 
     def _step(self, i: int) -> int:
         text = self.text
+        if i in self.mentions:
+            return self.mentions[i]
         if i in self.closings:
             return i + 2
         if text.startswith("```", i) and self._is_mark(i, i + 3):
@@ -61,7 +67,11 @@ class _Scanner:
         if text[i] == "`" and self._is_mark(i, i + 1):
             return self._code(i)
         if text[i] == "[" and (link := _LINK.match(text, i)):
-            if self._is_mark(i, i + 1) and self._is_mark(link.end(1), link.end()):
+            if (
+                self._is_mark(i, i + 1)
+                and self._is_mark(link.end(1), link.end())
+                and not self.mentioned.intersection(range(i, link.end()))
+            ):
                 self.spans.append(Span(link.start(1), link.end(1), "link", link[2]))
                 self._remove(i, i + 1)
                 self._remove(link.end(1), link.end())
@@ -81,6 +91,8 @@ class _Scanner:
         end = self.text.find("```", i + 3)
         if end < 0 or not self.text[i + 3 : end].strip() or not self._is_mark(end, end + 3):
             return i + 3
+        if self.mentioned.intersection(range(i, end)):
+            return i + 3
         start, stop = i + 3, end
         language = ""
         if found := _LANGUAGE.match(self.text, start, end):
@@ -98,6 +110,8 @@ class _Scanner:
         end = self.text.find("`", i + 1)
         content = self.text[i + 1 : end] if end > 0 else ""
         if not content.strip() or "\n" in content or not self._is_mark(end, end + 1):
+            return i + 1
+        if self.mentioned.intersection(range(i, end)):
             return i + 1
         self.spans.append(Span(i + 1, end, "code"))
         self._remove(i, i + 1)
@@ -146,7 +160,7 @@ class _Scanner:
         for span in sorted(self.spans, key=lambda s: (s.start, -s.end)):
             start, end = where[span.start], where[span.end]
             if start < end:
-                spans.append(Span(start, end, span.kind, span.url))
+                spans.append(replace(span, start=start, end=end))
         return Parsed(clean, tuple(spans), where)
 
 
@@ -158,7 +172,11 @@ class Revised:
 
 
 def revise(
-    old: str, ranges: list[tuple[int, int]], new: str, formatting: bool = True
+    old: str,
+    ranges: list[tuple[int, int]],
+    new: str,
+    formatting: bool = True,
+    mentions: tuple[Span, ...] = (),
 ) -> Revised:
     """An edit of `old`. Its formatting (`ranges`) moves along with the words.
 
@@ -169,7 +187,7 @@ def revise(
     for j in match:
         if j is not None:
             typed[j] = False
-    parsed = parse(new, typed)
+    parsed = parse(new, typed, mentions)
     carried: list[tuple[int, int] | None] = []
     for start, end in ranges:
         kept = [j for j in match[start:end] if j is not None]

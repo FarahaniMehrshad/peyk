@@ -294,17 +294,23 @@ class FakeBackend:
         return next((m for m in self.messages.get(chat_id, []) if m.id == message_id), None)
 
     async def edit(
-        self, chat_id: int, message_id: int, text: str, formatting: bool = True
+        self,
+        chat_id: int,
+        message_id: int,
+        text: str,
+        formatting: bool = True,
+        *,
+        mentions: tuple[Span, ...] | None = None,
     ) -> Message:
         await self._step("edit", f"{chat_id}:{message_id}:{text}")
         old = self._find(chat_id, message_id)
         if old is None:
             raise BackendError(ErrorKind.REFUSED, "That message no longer exists.")
         ranges = [(s.start, s.end) for s in old.spans]
-        revised = markup.revise(old.text, ranges, text, formatting)
+        revised = markup.revise(old.text, ranges, text, formatting, mentions or ())
         spans = list(revised.spans)
         for span, place in zip(old.spans, revised.carried, strict=True):
-            if place:
+            if place and not (mentions is not None and span.user_id):
                 spans.append(replace(span, start=place[0], end=place[1]))
         new = replace(old, text=revised.text, spans=tuple(spans), edited=True)
         messages = self.messages[chat_id]
@@ -552,14 +558,22 @@ class FakeBackend:
         await self._step("find_chats", query)
         return [c for c in self.strangers if score(query, c.title, c.username) is not None]
 
-    async def members(self, chat_id: int, query: str) -> list[User]:
+    async def members(self, chat_id: int, query: str, *, for_mention: bool = False) -> list[User]:
         await self._step("members", f"{chat_id}:{query}")
         people = {
             m.sender_id: User(m.sender_id, m.sender)
             for m in self.messages.get(chat_id, [])
             if not m.service and m.sender_id
         }
-        return [u for u in people.values() if score(query, u.name) is not None]
+        if for_mention:
+            people = {
+                uid: replace(user, username=chat.username)
+                if (chat := self.chat_map.get(uid))
+                else user
+                for uid, user in people.items()
+                if uid > 0 and uid != sample.ME
+            }
+        return [u for u in people.values() if score(query, u.name, u.username) is not None]
 
     async def search(
         self, query: str, chat_id: int | None = None, sender_id: int | None = None
