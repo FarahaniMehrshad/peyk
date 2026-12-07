@@ -32,7 +32,7 @@ SECTIONS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("{copy}", "copy the highlighted text or the selected message"),
         ("Mouse drag, Ctrl+C", "highlight and copy part of a message"),
         ("{react}", "react to the selected message, or take it back"),
-        ("{buttons}", "choose a bot button with arrows and Enter, or click it"),
+        ("{buttons}", "choose a button on the selected message or the bot's reply keyboard"),
         ("{forward}", "forward the selected message"),
         ("{replied_to}", "go to the message the selected reply answers"),
         ("{comments}", "open comments on a channel post"),

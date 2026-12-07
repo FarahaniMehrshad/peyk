@@ -7,7 +7,7 @@ from telethon import types
 from telethon.tl import custom
 
 from peyk.backend import convert
-from peyk.models import FOREVER, Button, Kind, Reply
+from peyk.models import FOREVER, Button, Kind, Reply, ReplyKeyboard
 
 ME = 1
 DATE = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
@@ -153,15 +153,27 @@ def test_inline_buttons():
     )
 
 
-def test_reply_keyboards_are_not_inline_buttons():
+def test_reply_keyboards_preserve_button_rows_and_send_text():
     markup = types.ReplyKeyboardMarkup(
         rows=[
             types.KeyboardButtonRow(
-                buttons=[types.KeyboardButton(text="Menu", type=types.ButtonTypeDefault())]
+                buttons=[
+                    types.KeyboardButton(text="Menu\nToday", type=types.ButtonTypeDefault()),
+                    types.KeyboardButton(text="Phone", type=types.ButtonTypeRequestPhone()),
+                ]
             )
-        ]
+        ],
+        single_use=True,
     )
-    assert convert.message(raw(reply_markup=markup), 5).buttons == ()
+    message = convert.message(raw(reply_markup=markup), 5)
+    assert message.buttons == ()
+    assert message.reply_keyboard == ReplyKeyboard(
+        ((Button("Menu Today", "reply", "Menu\nToday"), Button("Phone", "other")),),
+        single_use=True,
+    )
+    hidden = convert.message(raw(reply_markup=types.ReplyKeyboardHide()), 5)
+    assert hidden.reply_keyboard == ReplyKeyboard()
+    assert convert.message(raw(), 5).reply_keyboard is None
 
 
 def test_channel_comment_counts():

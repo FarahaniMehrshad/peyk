@@ -44,6 +44,7 @@ from peyk.ui.screens.managing import Managing
 from peyk.ui.screens.media import MediaActions
 from peyk.ui.screens.voice import VoiceMessages
 from peyk.ui.screens.writing import ComposeBox, Draft, Writing
+from peyk.ui.widgets.bot_keyboard import BotKeyboard
 from peyk.ui.widgets.chat_list import ChatList
 from peyk.ui.widgets.conversation import Conversation
 from peyk.ui.widgets.divider import Divider
@@ -106,6 +107,7 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
         self._keys = config.keys
         self._me: User | None = None
         self._drafts: dict[int, Draft] = {}
+        self._used_keyboards: dict[int, int] = {}
         self.store = Store()
         self.outbox = Outbox(
             backend,
@@ -168,6 +170,7 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
                 yield Conversation(
                     self._options, id="messages", gallery=self.gallery if self._inline else None
                 )
+                yield BotKeyboard(self._options)
                 yield Divider(self._options)
                 yield ResultList(self._options, id="mentions")
                 yield ComposeBox(self._options, MAX_BOX_ROWS, self._mention_key)
@@ -282,6 +285,7 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
             self._open_conversation(chat)
         else:
             self.conversation.content_changed()
+            self._show_bot_keyboard()
         self._read_soon()
 
     def _open_conversation(self, chat: Chat) -> None:
@@ -313,6 +317,7 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
                     history.add_older(older, complete=len(older) < PAGE)
                 if chat_id == self.active:
                     self.conversation.older_loaded()
+                    self._show_bot_keyboard()
         except BackendError as error:
             if chat_id == self.active:
                 self._flash(error.message)
@@ -357,6 +362,8 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
                 self.conversation.update_chat(chat)
             if self.active in change.messages:
                 self.conversation.content_changed()
+            if self.active in change.messages or change.chats:
+                self._show_bot_keyboard()
         if change.reload_chats and self._loaded_once:
             self.run_worker(self._reload(self._load_chats), group="reload-chats", exclusive=True)
         if change.reload_folders:
@@ -430,6 +437,8 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
             return _LIST_HINTS
         message = self.conversation.selected_message
         if message is None:
+            if self.query_one(BotKeyboard).source:
+                return (*_CHAT_IDLE_HINTS, ("buttons", "bot keyboard"))
             return _CHAT_IDLE_HINTS
         parts = list(_MESSAGE_HINTS)
         media = message.media
@@ -541,6 +550,7 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
         self._leave_window()
         self._stop_voice()
         self.active = None
+        self._show_bot_keyboard()
         self._show_pins()
         self.in_chat = self.fullscreen = False
         self.set_focus(None)

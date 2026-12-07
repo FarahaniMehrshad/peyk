@@ -22,11 +22,12 @@ from peyk.models import (
     Message,
     Reaction,
     Reply,
+    ReplyKeyboard,
     Span,
 )
 from peyk.text import format as fmt
 from peyk.text.markup import utf16_length
-from peyk.text.sanitize import sanitize_line, sanitize_map
+from peyk.text.sanitize import sanitize, sanitize_line, sanitize_map
 
 _SPANS: dict[type, str] = {
     types.MessageEntityBold: "bold",
@@ -577,7 +578,7 @@ def _button(raw: Any) -> Button | None:
 
 
 def buttons(markup: Any) -> tuple[tuple[Button, ...], ...]:
-    """Only the glassy under-message keyboards; reply keyboards are ignored."""
+    """Convert the inline buttons attached to a message."""
     if not isinstance(markup, types.ReplyInlineMarkup):
         return ()
     rows = []
@@ -586,6 +587,26 @@ def buttons(markup: Any) -> tuple[tuple[Button, ...], ...]:
         if cells:
             rows.append(cells)
     return tuple(rows)
+
+
+def reply_keyboard(markup: Any) -> ReplyKeyboard | None:
+    if isinstance(markup, types.ReplyKeyboardHide):
+        return ReplyKeyboard()
+    if not isinstance(markup, types.ReplyKeyboardMarkup):
+        return None
+    rows = []
+    for row in markup.rows:
+        cells = []
+        for raw in row.buttons:
+            label = sanitize_line(raw.text)
+            if label:
+                if isinstance(raw.type, types.ButtonTypeDefault):
+                    cells.append(Button(label, "reply", sanitize(raw.text)))
+                else:
+                    cells.append(Button(label, "other"))
+        if cells:
+            rows.append(tuple(cells))
+    return ReplyKeyboard(tuple(rows), bool(markup.single_use))
 
 
 def message(
@@ -625,6 +646,7 @@ def message(
         reactions=reactions(reacted, names or {}),
         reactions_shared=bool(reacted and reacted.min),
         buttons=buttons(getattr(m, "reply_markup", None)),
+        reply_keyboard=reply_keyboard(getattr(m, "reply_markup", None)),
         comments=comments(m),
         **common,
     )

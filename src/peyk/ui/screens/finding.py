@@ -186,6 +186,7 @@ class Finding(_Base):
             key = self._keys["newest"]
             note = f"Older messages. {key} goes to the newest." if away else ""
             self.conversation.set_note(note)
+            self._show_bot_keyboard()
 
     async def _load_newer(self, chat_id: int) -> None:
         history = self.store.history(chat_id)
