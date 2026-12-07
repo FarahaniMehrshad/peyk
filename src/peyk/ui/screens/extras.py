@@ -23,6 +23,7 @@ from peyk.ui.screens.reactions import ReactionPicker
 from peyk.ui.screens.stickers import StickerPicker
 from peyk.ui.screens.theme_picker import ThemePicker
 from peyk.ui.screens.writing import Draft
+from peyk.ui.widgets.bot_keyboard import BotKeyboard
 from peyk.ui.widgets.conversation import Conversation
 from peyk.ui.widgets.divider import Divider
 
@@ -66,9 +67,25 @@ class Extras(_Base):
             ReactionPicker(self._backend, self._options, message, self._keys), chosen
         )
 
-    # -- inline bot buttons -------------------------------------------------
+    # -- bot buttons --------------------------------------------------------
 
     def do_buttons(self) -> None:
+        selected = self.conversation.selected_message if self.in_chat else None
+        keyboard = self.query_one(BotKeyboard).source
+        if self.in_chat and keyboard and not (selected and selected.buttons):
+            assert keyboard.reply_keyboard
+            flat = [
+                (r, c, button)
+                for r, row in enumerate(keyboard.reply_keyboard.rows)
+                for c, button in enumerate(row)
+            ]
+
+            def choose_reply(value: tuple[int, int] | None) -> None:
+                if value is not None:
+                    self._press_reply_key(keyboard, value)
+
+            self.app.push_screen(ButtonPicker(flat, self._options, self._keys), choose_reply)
+            return
         message = self._selected_or_complain("use a button on")
         if message is None:
             return
@@ -142,6 +159,54 @@ class Extras(_Base):
             self._flash(result.message)
         elif not result.url:
             self._flash(f"Pressed {button.text}.")
+
+    def _show_bot_keyboard(self) -> None:
+        widget = self.query_one(BotKeyboard)
+        was_visible = widget.source is not None
+        chat = self.store.chats.get(self.active) if self.active is not None else None
+        source = None
+        if chat and chat.kind is Kind.BOT and chat.can_write:
+            history = self.store.history(chat.id)
+            if history.at_end:
+                source = next(
+                    (m for m in reversed(history.messages) if m.reply_keyboard and not m.outgoing),
+                    None,
+                )
+        if source and source.reply_keyboard and source.reply_keyboard.rows:
+            widget.show(source, self._used_keyboards.get(source.chat_id) == source.id)
+        else:
+            widget.show(None)
+        if was_visible != (widget.source is not None):
+            self._show_mode()
+
+    @on(BotKeyboard.Chosen)
+    def _bot_key_chosen(self, event: BotKeyboard.Chosen) -> None:
+        self._press_reply_key(event.source, event.position)
+
+    def _press_reply_key(self, source: Message, position: tuple[int, int] | None) -> None:
+        widget = self.query_one(BotKeyboard)
+        current = widget.source
+        keyboard = source.reply_keyboard
+        if (
+            self.active != source.chat_id or current is None or current.id != source.id
+            or keyboard is None or keyboard != current.reply_keyboard
+        ):
+            return
+        if position is None:
+            self._used_keyboards.pop(source.chat_id, None)
+            self._show_bot_keyboard()
+            return
+        row, col = position
+        button = keyboard.rows[row][col]
+        if button.kind != "reply":
+            self._flash("That kind of button is not supported yet.")
+            return
+        if keyboard.single_use:
+            self._used_keyboards[source.chat_id] = source.id
+            self._show_bot_keyboard()
+        me = self._me.id if self._me else 0
+        self.outbox.add(source.chat_id, button.data, (), None, me, button.data)
+        self.do_newest()
 
     # -- stickers and GIFs ---------------------------------------------------
 

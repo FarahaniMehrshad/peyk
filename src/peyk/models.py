@@ -120,11 +120,17 @@ class Reply:
 
 @dataclass(frozen=True, slots=True)
 class Button:
-    """One cell of an inline keyboard under a message."""
+    """One cell of a bot keyboard."""
 
     text: str
-    kind: str  # callback, url, switch_inline, copy, other
-    data: str = ""  # url, switch query, or text to copy
+    kind: str  # callback, url, switch_inline, copy, reply, other
+    data: str = ""  # url, switch query, or text to copy or send
+
+
+@dataclass(frozen=True, slots=True)
+class ReplyKeyboard:
+    rows: tuple[tuple[Button, ...], ...] = ()  # empty rows remove the previous keyboard
+    single_use: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,6 +172,7 @@ class Message:
     comments: int | None = None  # None: not a channel post with comments; else the count
     state: State = State.SENT
     trouble: str = ""  # why it is not sent
+    reply_keyboard: ReplyKeyboard | None = None
 
 
 @dataclass(frozen=True, slots=True)

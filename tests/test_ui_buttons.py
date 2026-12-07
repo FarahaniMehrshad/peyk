@@ -4,10 +4,11 @@ from dataclasses import replace
 
 from driver import run
 from peyk.backend import sample
-from peyk.backend.base import BackendError, ErrorKind, MessageChanged
-from peyk.models import Button, ButtonResult, State
+from peyk.backend.base import BackendError, ErrorKind, MessageAdded, MessageChanged
+from peyk.models import Button, ButtonResult, ReplyKeyboard, State
 from peyk.ui.screens.button_picker import ButtonPicker
 from peyk.ui.screens.confirm import ChoiceScreen
+from peyk.ui.widgets.bot_keyboard import BotKeyboard
 from peyk.ui.widgets.conversation import Conversation
 from peyk.ui.widgets.results import ResultList
 from peyk.ui.widgets.status import StatusBar
@@ -165,3 +166,57 @@ async def test_copy_button(copied):
         await click(d, "[Copy code]", offset=2)
         assert copied == ["ABC-123"]
         assert "Copied." in notice(d)
+
+
+async def test_reply_keyboard_click_sends_literal_text_and_keeps_draft():
+    async with run(size=(120, 40)) as d:
+        original = d.backend.messages[sample.BOT][-1]
+        rows = ((Button("*Menu*", "reply", "*Menu*"), Button("Help", "reply", "Help")),)
+        d.backend.messages[sample.BOT][-1] = replace(
+            original, buttons=(), reply_keyboard=ReplyKeyboard(rows)
+        )
+        await d.open(sample.BOT)
+        keyboard = d.screen.query_one(BotKeyboard)
+        assert "[*Menu*] [Help]" in d.text()
+        await d.press("i", "d", "escape")
+        await d.pilot.click(BotKeyboard, offset=(keyboard.content_region.x - keyboard.region.x, 0))
+        await d.settle()
+        assert calls(d, "send") == [f"{sample.BOT}:*Menu*"]
+        assert d.screen.draft.text == "d"
+        assert keyboard.display
+
+        await d.open(sample.SARA)
+        assert not keyboard.display
+        await d.open(sample.BOT)
+        assert keyboard.display
+
+
+async def test_reply_keyboard_picker_single_use_and_live_hide():
+    async with run(size=(120, 40)) as d:
+        await d.open(sample.BOT)
+        source = d.talk.messages[-1]
+        rows = ((Button("Help", "reply", "Help"),),)
+        d.backend.emit(MessageChanged(replace(source, reply_keyboard=ReplyKeyboard(rows, True))))
+        await d.settle()
+        await d.press("b")
+        assert isinstance(d.app.screen, ButtonPicker)
+        await d.press("enter")
+        assert calls(d, "send") == [f"{sample.BOT}:Help"]
+        assert "[Bot keyboard]" in d.text()
+        await d.pilot.click(BotKeyboard, offset=(2, 0))
+        await d.settle()
+        assert "[Help]" in d.text()
+
+        new_rows = ((Button("Settings", "reply", "Settings"),),)
+        replacement = replace(
+            source, id=d.talk.messages[-1].id + 1, reply_keyboard=ReplyKeyboard(new_rows)
+        )
+        d.backend.emit(MessageAdded(replacement))
+        await d.settle()
+        assert "[Settings]" in d.text()
+        assert "[Help]" not in d.text()
+
+        hidden = replace(replacement, id=replacement.id + 1, reply_keyboard=ReplyKeyboard())
+        d.backend.emit(MessageAdded(hidden))
+        await d.settle()
+        assert not d.screen.query_one(BotKeyboard).display
