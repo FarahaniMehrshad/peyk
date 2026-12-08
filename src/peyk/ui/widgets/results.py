@@ -221,7 +221,7 @@ class ResultList(Widget):
 
     def _spots(self) -> list[Spot]:
         gallery = self._gallery
-        if not gallery or not gallery.graphics.sixel:
+        if not gallery or not gallery.graphics.sharp:
             return []
         box = AVATAR_BOX
         spots: list[Spot] = []
@@ -236,7 +236,9 @@ class ResultList(Widget):
             x = self.content_region.x + 1 + AVATAR_PAD
             y = self.content_region.y + shown * self._height + AVATAR_TOP
             key = (entry.peer_id, image.size, box, background)
-            encode = partial(gallery.avatar_sixel, entry.peer_id, image, box, background, 0, box.rows)
+            encode = partial(
+                gallery.avatar_picture, entry.peer_id, image, box, background, 0, box.rows
+            )
             spots.append(Spot(key, x, y, encode))
         return spots
 

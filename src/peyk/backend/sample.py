@@ -58,6 +58,12 @@ def _sticker(media_id: int, emoji_: str) -> Media:
                  512, 512)  # fmt: skip
 
 
+def _moving(media_id: int, emoji_: str, mime: str) -> Media:
+    """A sticker that moves: TGS (Lottie) or WebM."""
+    return Media("sticker", f"Sticker {emoji(emoji_)}", media_id, "", mime, 30_000, True, 512,
+                 512)  # fmt: skip
+
+
 def _gif(media_id: int, width: int, height: int) -> Media:
     media = Media("gif", "GIF", media_id, "", "video/mp4", 400_000, True, width, height)
     return replace(media, preview=sample_files.tiny(media))
@@ -69,12 +75,17 @@ _CATS = "😺😸😹😻😼😽🙀😿😾🐱"
 FACES = tuple(_sticker(7000 + i, e) for i, e in enumerate(_FACES))
 HEARTS = tuple(_sticker(7100 + i, e) for i, e in enumerate(_HEARTS))
 CATS = tuple(_sticker(7200 + i, e) for i, e in enumerate(_CATS))
+MOVING = (
+    _moving(7300, "💓", "application/x-tgsticker"), _moving(7301, "💗", "application/x-tgsticker"),
+    _moving(7310, "⭐", "video/webm"), _moving(7311, "🌟", "video/webm"),
+)  # fmt: skip
 STICKER_PACKS = (
     StickerPack("recent", "Recent", 4, (FACES[3], HEARTS[0], CATS[1], FACES[0])),
     StickerPack("faved", "Favourites", 2, (CATS[3], FACES[5])),
     StickerPack("set:1", "Sunny faces", len(FACES), FACES),
     StickerPack("set:2", "Hearts and stars", len(HEARTS), HEARTS),
     StickerPack("set:3", "گربه‌ها Cats", len(CATS), CATS),
+    StickerPack("set:4", "Moving", len(MOVING), MOVING),
 )
 GIFS = tuple(
     _gif(8000 + i, w, h)
@@ -238,6 +249,8 @@ def build(now: datetime | None = None) -> tuple[list[Chat], dict[int, list[Messa
 
     w = _Writer(PHOTOS, now - 30 * 60 * minute, 5 * minute)
     park = (PHOTOS, "Photo Club")
+    w.say(mina, "", media=_gif(30, 320, 180))
+    w.say(ali, "", media=_moving(31, "💓", "application/x-tgsticker"))
     w.say(reza, "Pictures from the weekend:")
     w.say(reza, "", media=_photo(21, 1600, 900))
     w.say(mina, "یک عکس بلند از کوه", media=_photo(22, 720, 1280))

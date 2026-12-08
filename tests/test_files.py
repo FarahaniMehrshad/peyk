@@ -1,11 +1,16 @@
 """File names from strangers, saving, opening, and pictures."""
 
+import base64
 import io
+import json
 import random
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+import rich.cells
 from PIL import Image
 
 from peyk import files, images
@@ -14,7 +19,7 @@ from peyk.backend.base import BackendError, ErrorKind
 from peyk.files import Sink, Source, can_open, existing, finish, safe_name
 from peyk.images import Box
 from peyk.models import Media
-from peyk.platform import opener
+from peyk.platform import opener, terminal
 from peyk.platform.graphics import Graphics, detect
 from peyk.platform.opener import CannotOpen
 
@@ -195,6 +200,35 @@ def test_sixels():
     assert "50;60" in data and "50;20" in part
 
 
+def iterm_parts(data: str) -> tuple[dict[str, str], Image.Image]:
+    assert data.startswith("\x1b]1337;File=") and data.endswith("\x07")
+    header, payload = data[len("\x1b]1337;File=") : -1].split(":", 1)
+    fields = dict(field.split("=") for field in header.split(";"))
+    raw = base64.b64decode(payload)
+    assert int(fields["size"]) == len(raw)
+    return fields, Image.open(io.BytesIO(raw))
+
+
+def test_iterm_pictures():
+    picture = Image.new("RGB", (50, 60), (200, 10, 10))
+    fields, whole = iterm_parts(images.iterm(picture, Box(5, 3), (0, 0, 0), 0, 3))
+    assert fields["width"] == "5" and fields["height"] == "3"
+    assert fields["doNotMoveCursor"] == "1" and fields["preserveAspectRatio"] == "0"
+    assert whole.format == "JPEG" and whole.size == (50, 60)
+    fields, part = iterm_parts(images.iterm(picture, Box(5, 3), (0, 0, 0), 1, 2))
+    assert fields["height"] == "1" and part.size == (50, 20)  # the middle third
+
+
+def test_iterm_pictures_keep_their_transparency():
+    picture = Image.new("RGBA", (40, 40), (0, 0, 0, 0))
+    picture.paste((255, 0, 0, 255), (0, 0, 20, 40))
+    _, kept = iterm_parts(images.iterm(picture, Box(4, 2), None, 0, 2))
+    assert kept.format == "PNG" and kept.mode == "RGBA"
+    assert sorted(kept.getchannel("A").getextrema()) == [0, 255]
+    _, flat = iterm_parts(images.iterm(picture, Box(4, 2), (0, 0, 0), 0, 2))
+    assert flat.format == "JPEG"  # blended into a known background
+
+
 def test_photos_lose_their_metadata(tmp_path):
     exif = Image.Exif()
     exif[0x010F] = "SecretCamera"
@@ -226,6 +260,90 @@ def test_graphics_settings(monkeypatch):
     assert detect("blocks") == Graphics()
     monkeypatch.setenv("WT_SESSION", "1")
     assert detect("blocks") == Graphics(half=False)
+    monkeypatch.setenv("TERM_PROGRAM", "WezTerm")  # started from a Windows Terminal tab
+    assert detect("blocks") == Graphics()
+
+
+def no_answer():
+    raise OSError("the terminal did not answer")
+
+
+def test_wezterm_gets_iterm_pictures(monkeypatch):
+    monkeypatch.setattr("textual_image._terminal.probe_terminal", no_answer)
+    monkeypatch.delenv("WT_SESSION", raising=False)
+    monkeypatch.setenv("TERM_PROGRAM", "WezTerm")
+    assert detect("auto") == Graphics(iterm=True, half=False)
+    assert detect("auto").sharp
+    assert detect("blocks") == Graphics()  # asked for
+    monkeypatch.setenv("TERM_PROGRAM", "vscode")
+    assert not detect("auto").sharp
+    assert detect("iterm").iterm
+
+
+def test_wezterm_says_its_cell_size(monkeypatch):
+    panes = [{"pane_id": 3, "size": {"rows": 42, "cols": 140, "pixel_width": 1400,
+                                     "pixel_height": 924}}]  # fmt: skip
+    asked = []
+
+    def run(command, **options):
+        asked.append(command)
+        return SimpleNamespace(stdout=json.dumps(panes).encode())
+
+    monkeypatch.setattr(terminal.subprocess, "run", run)
+    assert terminal.wezterm_cell() is None and not asked  # not inside WezTerm
+    monkeypatch.setenv("WEZTERM_PANE", "3")
+    monkeypatch.setenv("WEZTERM_EXECUTABLE_DIR", "C:/WezTerm")
+    assert terminal.wezterm_cell() == (10, 22)
+    assert "--no-auto-start" in asked[0]  # never starts a server of its own
+    monkeypatch.setenv("WEZTERM_PANE", "4")
+    assert terminal.wezterm_cell() is None
+    monkeypatch.setattr(terminal.subprocess, "run", lambda command, **options: no_answer())
+    assert terminal.wezterm_cell() is None
+
+
+def test_wezterm_cell_size_wins(monkeypatch):
+    monkeypatch.setattr("textual_image._terminal.probe_terminal", no_answer)
+    monkeypatch.setattr("peyk.platform.graphics.wezterm_cell", lambda: (10, 22))
+    monkeypatch.setenv("TERM_PROGRAM", "WezTerm")
+    assert detect("auto") == Graphics(iterm=True, cell=(10, 22), half=False)
+
+
+def test_lam_alef_follows_the_terminal(monkeypatch):
+    monkeypatch.setenv("TERM_PROGRAM", "WezTerm")
+    assert terminal.lam_alef("auto") == "font" and terminal.lam_alef("split") == "split"
+    monkeypatch.delenv("TERM_PROGRAM")
+    assert terminal.lam_alef("auto") == "stretch"
+
+
+def test_drawn_without_vs16_after_narrow_characters():
+    widened = rich.cells.load_cell_table().narrow_to_wide
+    text = "☀️ ❤️‍🔥 1️⃣ 😀️ x️"
+    assert terminal.without_vs16(text, widened) == "☀ ❤‍🔥 1⃣ 😀️ x️"
+    assert terminal.without_vs16("plain", widened) == "plain"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Textual's Windows driver")
+def test_narrow_emoji_only_in_wezterm(monkeypatch):
+    from textual.drivers.windows_driver import WindowsDriver
+
+    monkeypatch.setattr(rich.cells, "load_cell_table", rich.cells.load_cell_table)
+    monkeypatch.setattr(WindowsDriver, "write", WindowsDriver.write)
+    real = WindowsDriver.write
+    terminal.narrow_emoji()
+    assert WindowsDriver.write is real and rich.cells.cell_len("☀️") == 2
+    monkeypatch.setenv("TERM_PROGRAM", "WezTerm")
+    try:
+        terminal.narrow_emoji()
+        patched = WindowsDriver.write
+        terminal.narrow_emoji()
+        assert WindowsDriver.write is patched  # once only
+        assert rich.cells.cell_len("☀️ ❤️") == 3
+        written = []
+        driver = SimpleNamespace(_writer_thread=SimpleNamespace(write=written.append))
+        WindowsDriver.write(driver, "☀️ 😀")
+        assert written == ["☀ 😀"]
+    finally:
+        rich.cells.cached_cell_len.cache_clear()
 
 
 def test_paste_image_temp_file():

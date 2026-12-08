@@ -34,8 +34,9 @@ TEMPLATE = f"""\
 # terminal  terminals with full right-to-left support
 # off       leave text alone
 rtl = "reorder"
-# How lam-alef is drawn: stretch (joined, one cell wider), split, or font
-lam_alef = "stretch"
+# How lam-alef is drawn: stretch (joined, one cell wider), split, font, or auto
+# (font in WezTerm, stretch in Windows Terminal)
+lam_alef = "auto"
 # Turn **bold**, __italic__, `code` and so on into formatting when sending
 formatting = true
 
@@ -46,10 +47,12 @@ formatting = true
 theme = "terminal"
 
 [images]
-# auto, sixel, blocks or off
+# auto, iterm (WezTerm's sharpest), sixel, blocks or off
 mode = "auto"
 # Show pictures between the messages. Without it, only the preview key shows them
 inline = true
+# Play GIFs and stickers that move (WezTerm; other terminals show them still)
+animate = true
 
 [files]
 # Where downloads go. Empty: the folder Peyk in your Downloads
@@ -90,11 +93,12 @@ class ConfigError(Exception):
 class Config:
     proxy: str = ""  # empty: use the one from the setup screen
     rtl: str = "reorder"
-    lam_alef: str = "stretch"
+    lam_alef: str = "auto"
     formatting: bool = True
     theme: str = "terminal"
     images: str = "auto"
     inline_images: bool = True
+    animate: bool = True
     folder: str = ""
     notifications: bool = True
     show_content: bool = True
@@ -105,8 +109,8 @@ class Config:
 
 _CHOICES = {
     "rtl": ("reorder", "shape", "terminal", "off"),
-    "lam_alef": ("stretch", "split", "font"),
-    "images": ("auto", "sixel", "blocks", "off"),
+    "lam_alef": ("auto", "stretch", "split", "font"),
+    "images": ("auto", "iterm", "sixel", "blocks", "off"),
 }
 # (section, key) -> (Config field, type)
 _FIELDS: dict[tuple[str, str], tuple[str, type]] = {
@@ -117,6 +121,7 @@ _FIELDS: dict[tuple[str, str], tuple[str, type]] = {
     ("appearance", "theme"): ("theme", str),
     ("images", "mode"): ("images", str),
     ("images", "inline"): ("inline_images", bool),
+    ("images", "animate"): ("animate", bool),
     ("files", "folder"): ("folder", str),
     ("notifications", "enabled"): ("notifications", bool),
     ("notifications", "show_content"): ("show_content", bool),

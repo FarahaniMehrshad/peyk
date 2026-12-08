@@ -31,6 +31,7 @@ from peyk.ui.widgets.status import StatusBar
 
 TALL = (120, 60)
 SIXEL = Graphics(sixel=True, cell=(10, 20), half=False)
+ITERM = Graphics(iterm=True, cell=(10, 20), half=False)
 SUNSET, MOUNTAIN, SPOILER, STICKER, VIDEO, SETUP, LOCKED = 21, 22, 23, 24, 25, 26, 27
 
 
@@ -172,6 +173,21 @@ async def test_sixels_are_written_where_the_pictures_are(written):
         assert "▀" not in d.text()
 
 
+async def test_iterm_pictures_are_written_where_the_pictures_are(written):
+    async with run(size=TALL, graphics=ITERM) as d:
+        await d.open(sample.PHOTOS)
+        await look(d)
+        spots = d.talk._spots()
+        assert spots and written
+        for spot in spots:
+            # The cursor shows while it is written, or ConPTY would not move it there first.
+            assert f"\x1b[{spot.y + 1};{spot.x + 1}H\x1b[?25h\x1b]1337;File=" in written[-1]
+        assert written[-1].count("\x1b[?25h") == written[-1].count("\x1b[?25l") == len(spots)
+        assert "\x1bP" not in written[-1]  # no Sixel
+        assert written[-1].startswith("\x1b7") and written[-1].endswith("\x1b8")
+        assert "▀" not in d.text()
+
+
 async def test_no_sixels_over_a_popup(written):
     async with run(size=TALL, graphics=SIXEL) as d:
         await d.open(sample.PHOTOS)
@@ -197,7 +213,7 @@ async def test_sixels_stay_inside_the_conversation(written):
             region = d.talk.region
             for spot in d.talk._spots():
                 found += 1
-                _, _, box, first, last, _ = spot.key
+                _, _, box, first, last, *_ = spot.key
                 assert region.y <= spot.y and spot.y + last - first <= region.bottom
                 assert spot.x + box.cols <= region.right
         assert found
@@ -213,11 +229,13 @@ async def test_viewer_walks_through_the_pictures():
         await d.press("p")
         viewer = d.app.screen
         assert isinstance(viewer, ViewerScreen) and viewer.message.media.id == SUNSET
-        assert "1/6" in d.text() and "▀" in d.text()
+        assert "3/8" in d.text() and "▀" in d.text()  # after a GIF and a sticker
         await d.press("l")
         assert viewer.message.media.id == MOUNTAIN
-        await d.press("h", "h")
+        await d.press("h")
         assert viewer.message.media.id == SUNSET
+        await d.press("h", "h", "h")
+        assert "1/8" in d.text() and viewer.message.media.kind == "gif"  # stops at the first
         await d.press("escape")
         assert isinstance(d.app.screen, MainScreen)
 

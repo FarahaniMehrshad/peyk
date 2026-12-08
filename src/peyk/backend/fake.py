@@ -409,6 +409,19 @@ class FakeBackend:
             raise BackendError(ErrorKind.REFUSED, "That is no longer in your collection.")
         return sample_files.picture(found)
 
+    async def animation(self, chat_id: int, message_id: int) -> bytes | None:
+        await self._step("animation", f"{chat_id}:{message_id}")
+        media, _ = self._content(chat_id, message_id)
+        return sample_files.animation_file(media)
+
+    async def file_animation(self, file_id: int) -> bytes | None:
+        await self._step("file_animation", str(file_id))
+        everything = [*self.gifs, *(s for p in self.sticker_list for s in p.stickers)]
+        found = next((m for m in everything if m.id == file_id), None)
+        if found is None:
+            raise BackendError(ErrorKind.REFUSED, "That is no longer in your collection.")
+        return sample_files.animation_file(found)
+
     # -- reactions and typing
 
     async def reaction_menu(self, chat_id: int) -> ReactionMenu:

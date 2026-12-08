@@ -56,7 +56,8 @@ class Finder[T](ModalScreen[T | None]):
         self._set_title(self._title)
         self.query_one("#query").focus()
         if self._gallery:
-            self._unwatch = self._gallery.watch(self.results.refresh)
+            results = self.results
+            self._unwatch = self._gallery.watch(lambda _: results.refresh())
         self.refresh_results()
 
     def on_unmount(self) -> None:

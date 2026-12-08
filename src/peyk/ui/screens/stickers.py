@@ -9,6 +9,7 @@ from rich.style import Style
 from textual import events, on
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
+from textual.geometry import Region
 from textual.message import Message as UiMessage
 from textual.screen import ModalScreen
 from textual.strip import Strip
@@ -23,7 +24,7 @@ from peyk.models import Media, StickerPack
 from peyk.text import format as fmt
 from peyk.ui.gallery import Gallery
 from peyk.ui.keymap import action_for, pressed
-from peyk.ui.widgets.sixels import SixelLayer, Spot
+from peyk.ui.widgets.sixels import Covering, SixelLayer, Spot
 from peyk.ui.widgets.strips import Row, TextOptions, backdrop
 
 STICKER_CELL = (10, 5)  # columns and rows of one, with a line for its emoji
@@ -143,10 +144,34 @@ class StickerGrid(Widget):
         elif rows and target < 0 and self.index >= columns:
             target = self.index % columns
         if 0 <= target <= last and target != self.index:
+            before, first = self.index, self._first
             self.index = target
             self._keep_in_view()
-            self.refresh()
+            if self._first == first:  # only the two cells change: pictures elsewhere keep playing
+                self.refresh(*self._cell_regions(before, target))
+            else:
+                self.refresh()
             self.post_message(self.Moved())
+
+    def arrived(self, media_id: int) -> None:
+        """A picture or animation came: only the cells that show it are drawn again."""
+        shown = [i for i, _, _ in self._in_view() if self.items[i].id == media_id]
+        if shown:
+            self.refresh(*self._cell_regions(*shown))
+
+    def _cell_regions(self, *indexes: int) -> list[Region]:
+        """Within the content, as `refresh` takes them."""
+        cols, rows = self._cell
+        found = []
+        for i in indexes:
+            shown, column = divmod(i, self._columns)
+            if 0 <= shown - self._first < self._rows_shown:
+                found.append(Region(column * cols, (shown - self._first) * rows, cols, rows))
+        return found
+
+    def _set_dirty(self, *regions: Region) -> None:
+        super()._set_dirty(*regions)
+        self._layer.dirty(regions)
 
     def page(self, direction: int) -> None:
         self.move(0, rows=direction * self._rows_shown)
@@ -235,7 +260,7 @@ class StickerGrid(Widget):
 
     def _spots(self) -> list[Spot]:
         gallery = self._gallery
-        if not gallery or not gallery.graphics.sixel:
+        if not gallery or not gallery.graphics.sharp:
             return []
         cols, rows = self._cell
         spots = []
@@ -248,9 +273,9 @@ class StickerGrid(Widget):
             top, left = (rows - 1 - box.rows) // 2, (cols - box.cols) // 2
             x = self.content_region.x + column * cols + left
             y = self.content_region.y + shown * rows + top
-            key = (media.id, image.size, box, background)
-            encode = partial(gallery.sixel, media, image, box, background, 0, box.rows)
-            spots.append(Spot(key, x, y, encode))
+            key = (media.id, image.size, box, background, gallery.playing(media, box))
+            encode = partial(gallery.picture, media, image, box, background, 0, box.rows)
+            spots.append(Spot(key, x, y, encode, box.cols, box.rows))
         return spots
 
     def on_resize(self) -> None:
@@ -274,7 +299,7 @@ class StickerGrid(Widget):
         self.move(0, rows=-1)
 
 
-class StickerPicker(ModalScreen[Media | None]):
+class StickerPicker(Covering, ModalScreen[Media | None]):
     """Dismissed with the sticker or GIF to send."""
 
     def __init__(
@@ -314,7 +339,7 @@ class StickerPicker(ModalScreen[Media | None]):
     def on_mount(self) -> None:
         self.query_one(".finder").border_title = "GIFs" if self._gifs else "Stickers"
         if self._gallery:
-            self._unwatch = self._gallery.watch(self.grid.refresh)
+            self._unwatch = self._gallery.watch(self.grid.arrived)
         self.run_worker(self._load(), group="packs", exclusive=True)
 
     def on_unmount(self) -> None:

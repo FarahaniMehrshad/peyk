@@ -1,7 +1,8 @@
-"""Pictures to terminal cells and Sixels. Their bytes come from other people."""
+"""Pictures to terminal cells, Sixels and iTerm2 images. Their bytes come from other people."""
 
 from __future__ import annotations
 
+import base64
 import io
 import logging
 import math
@@ -131,6 +132,34 @@ def sixel(
     if (first, last) != (0, box.rows):
         scaled = scaled.crop((0, first * cell[1], size[0], last * cell[1]))
     return image_to_sixels(scaled)
+
+
+def iterm(image: Image.Image, box: Box, background: Backdrop, first: int, last: int) -> str:
+    """Rows `first` up to (not including) `last` of the picture, as an iTerm2 inline image.
+
+    The terminal scales it to fill those cells, so all colours and the transparency stay,
+    and the cursor is left where it was.
+    """
+    if (first, last) != (0, box.rows):
+        top, bottom = (round(image.height * row / box.rows) for row in (first, last))
+        image = image.crop((0, top, image.width, max(bottom, top + 1)))
+    if image.mode == "RGBA" and background is not None:
+        image = on_background(image, background)
+    out = io.BytesIO()
+    if image.mode == "RGBA":
+        image.save(out, "PNG")
+    else:
+        image.convert("RGB").save(out, "JPEG", quality=90)
+    return inline(out.getvalue(), box.cols, last - first)
+
+
+def inline(data: bytes, cols: int, rows: int) -> str:
+    """A picture file, also an animated one, for the terminal to scale into these cells."""
+    args = (
+        f"inline=1;size={len(data)};width={cols};height={rows};"
+        "preserveAspectRatio=0;doNotMoveCursor=1"
+    )
+    return f"\x1b]1337;File={args}:{base64.b64encode(data).decode('ascii')}\x07"
 
 
 def is_photo(path: Path) -> bool:

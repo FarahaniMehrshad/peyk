@@ -33,9 +33,121 @@ def content(media: Media) -> bytes:
 
 
 def picture(media: Media) -> bytes:
+    if animated(media) and media.kind == "sticker":
+        return _encoded(_first_frame(media), "WEBP")
     if media.kind == "sticker":
         return _sticker(media.id)
     return _landscape(media.id, media.width, media.height)
+
+
+def animated(media: Media) -> bool:
+    from peyk import animation
+
+    return animation.animated(media)
+
+
+def animation_file(media: Media) -> bytes | None:
+    """The whole file of a GIF or sticker that moves: MP4, TGS or WebM, as Telegram sends."""
+    if not animated(media):
+        return None
+    if media.mime == "application/x-tgsticker":
+        return _lottie(media.id)
+    if media.kind == "sticker":
+        return _video_sticker(media.id)
+    return _gif(media.id, media.width, media.height)
+
+
+def _first_frame(media: Media) -> Image.Image:
+    from peyk import animation
+
+    data = animation_file(media)
+    clip = animation.decode(data, media.mime, 512) if data else None
+    assert clip, "the sample animations can be decoded"
+    return clip.frames[0]
+
+
+@lru_cache(maxsize=16)
+def _gif(seed: int, width: int, height: int) -> bytes:
+    """A landscape with its sun bouncing: H.264 in MP4, without sound, like Telegram's GIFs."""
+    width, height = width // 2 * 2, height // 2 * 2
+    ground = Image.open(io.BytesIO(_landscape(seed, width, height))).convert("RGB")
+    r = min(width, height) // 8
+    frames = []
+    for i in range(24):
+        frame = ground.copy()
+        x = r + (width - 2 * r) * i // 23
+        y = height // 4 + round(math.sin(math.pi * i / 23) * -height / 8)
+        ImageDraw.Draw(frame).ellipse([x - r, y - r, x + r, y + r], fill=(255, 120, 60))
+        frames.append(frame)
+    return _video(frames, "mp4", "libx264", "yuv420p", 12)
+
+
+@lru_cache(maxsize=16)
+def _video_sticker(seed: int) -> bytes:
+    """A star turning on a transparent ground: VP9 with transparency in WebM."""
+    colour = (*_COLOURS[seed % len(_COLOURS)], 255)
+    frames = []
+    for i in range(20):
+        frame = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+        turn = math.pi * 2 * i / 20 / 5
+        points = [
+            (128 + math.cos(turn + math.pi * k / 5) * (118 if k % 2 == 0 else 50),
+             128 + math.sin(turn + math.pi * k / 5) * (118 if k % 2 == 0 else 50))
+            for k in range(10)
+        ]  # fmt: skip
+        ImageDraw.Draw(frame).polygon(points, fill=colour)
+        frames.append(frame)
+    return _video(frames, "webm", "libvpx-vp9", "yuva420p", 20)
+
+
+def _video(frames: list[Image.Image], kind: str, codec: str, pixels: str, rate: int) -> bytes:
+    import av
+    import numpy as np
+
+    out = io.BytesIO()
+    with av.open(out, "w", format=kind) as container:
+        stream = container.add_stream(codec, rate=rate)
+        stream.width, stream.height = frames[0].size
+        stream.pix_fmt = pixels
+        for image in frames:
+            mode = "rgba" if image.mode == "RGBA" else "rgb24"
+            frame = av.VideoFrame.from_ndarray(np.asarray(image), format=mode)
+            container.mux(stream.encode(frame.reformat(format=pixels)))
+        container.mux(stream.encode())
+    return out.getvalue()
+
+
+@lru_cache(maxsize=16)
+def _lottie(seed: int) -> bytes:
+    """A heart beating, as a Lottie animation packed the way Telegram sends it (TGS)."""
+    import gzip
+    import json
+
+    red, green, blue = (c / 255 for c in _COLOURS[seed % len(_COLOURS)])
+    ease = {"i": {"x": [0.5] * 3, "y": [1] * 3}, "o": {"x": [0.5] * 3, "y": [0] * 3}}
+    beat = [
+        {"t": 0, "s": [70, 70, 100], **ease},
+        {"t": 15, "s": [100, 100, 100], **ease},
+        {"t": 30, "s": [70, 70, 100], **ease},
+        {"t": 60, "s": [70, 70, 100]},
+    ]
+    shape = {"ty": "gr", "it": [
+        {"ty": "el", "p": {"a": 0, "k": [-60, -40]}, "s": {"a": 0, "k": [160, 160]}},
+        {"ty": "el", "p": {"a": 0, "k": [60, -40]}, "s": {"a": 0, "k": [160, 160]}},
+        {"ty": "sh", "ks": {"a": 0, "k": {"c": True, "v": [[-136, -10], [136, -10], [0, 150]],
+                                          "i": [[0, 0], [0, 0], [0, 0]],
+                                          "o": [[0, 0], [0, 0], [0, 0]]}}},
+        {"ty": "fl", "c": {"a": 0, "k": [red, green, blue, 1]}, "o": {"a": 0, "k": 100}},
+        {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]},
+         "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+    ]}  # fmt: skip
+    layer = {"ty": 4, "ind": 1, "ip": 0, "op": 60, "st": 0, "sr": 1, "shapes": [shape], "ks": {
+        "o": {"a": 0, "k": 100}, "r": {"a": 0, "k": 0}, "a": {"a": 0, "k": [0, 0, 0]},
+        "p": {"a": 0, "k": [256, 256, 0]}, "s": {"a": 1, "k": beat},
+    }}  # fmt: skip
+    document = {"tgs": 1, "v": "5.5.2", "fr": 60, "ip": 0, "op": 60, "w": 512, "h": 512,
+                "nm": "heart", "ddd": 0, "assets": [], "layers": [layer]}  # fmt: skip
+    return gzip.compress(json.dumps(document).encode(), mtime=0)
 
 
 @lru_cache(maxsize=64)

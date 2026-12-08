@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     # Esc followed quickly by another key would be taken for Alt and that key.
     os.environ.setdefault("ESCDELAY", "25")
     # Imported late so --help and config errors stay fast.
-    from peyk.platform import graphics, palette
+    from peyk.platform import graphics, palette, terminal
     from peyk.platform.console import fix_input
     from peyk.ui.app import PeykApp
 
@@ -66,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     # Always ask: :theme can switch to terminal later in the same run.
     colours = palette.query()
     fix_input()
+    terminal.narrow_emoji()
     if demo:
         from peyk.backend.fake import FakeBackend
 

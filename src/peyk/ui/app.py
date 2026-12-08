@@ -150,6 +150,7 @@ class PeykApp(App[None]):
             MainScreen(
                 self._backend, self._config, self._graphics, self._notifier, self._audio,
                 self._paths.config if self._paths else None,
+                self._paths.cache if self._paths else None,
             )
         )
 

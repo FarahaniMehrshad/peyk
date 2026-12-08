@@ -143,6 +143,17 @@ async def test_every_screen_works_in_every_theme(name):
             await d.press("escape")
 
 
+@pytest.mark.parametrize("key", ["m", "s", "f1", "slash"])
+async def test_popups_leave_the_chats_visible_in_the_terminals_colours(key):
+    # The terminal's own colours cannot be dimmed, so a popup that tried would blank the screen.
+    async with run(config=Config(theme="terminal"), palette=VINTAGE) as d:
+        await d.open(sample.PHOTOS)
+        name = d.lines()[2][:20]
+        assert name.strip("│ ")
+        await d.press(key)
+        assert d.lines()[2][:20] == name
+
+
 async def test_an_unknown_theme_falls_back():
     app = PeykApp(Config(theme="nonsense"), None, backend=FakeBackend(), palette=VINTAGE)
     async with app.run_test() as pilot:
@@ -309,7 +320,7 @@ async def test_stickers_with_sixels_have_no_partial_cells_under_them():
     ) as d:
         await d.open(sample.PHOTOS)
         await d.settle(0.5)
-        sticker = next(m for m in d.talk.messages if m.media and m.media.kind == "sticker")
+        sticker = next(m for m in d.talk.messages if m.media and m.media.id == 24)  # a still one
         rows = d.screen.gallery.blocks(sticker.media, Box(12, 6), None)
         first = rows[0][0]
         assert first.style is None or first.style.bgcolor is None  # its corner

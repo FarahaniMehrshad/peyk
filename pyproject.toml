@@ -17,6 +17,8 @@ dependencies = [
   "platformdirs>=4",
   "sounddevice>=0.5",
   "soundfile>=0.13",
+  "av>=16,<20",
+  "rlottie-python>=1.3,<2",
 ]
 
 [project.scripts]

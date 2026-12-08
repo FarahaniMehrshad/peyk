@@ -1,8 +1,10 @@
 """Sending stickers and GIFs from one's own collection."""
 
+import asyncio
 from dataclasses import replace
 
 import pytest
+from textual.geometry import Region
 
 from driver import OFFLINE, run
 from peyk.backend import sample
@@ -12,7 +14,9 @@ from peyk.config import Config
 from peyk.keys import resolve
 from peyk.models import State
 from peyk.platform.graphics import Graphics
+from peyk.ui.screens.media_browser import MediaBrowser
 from peyk.ui.screens.stickers import NO_GIFS, NO_STICKERS, PackList, StickerGrid, StickerPicker
+from peyk.ui.screens.viewer import ViewerScreen
 from peyk.ui.widgets import sixels
 from peyk.ui.widgets.status import StatusBar
 
@@ -95,10 +99,10 @@ async def test_moving_around_and_between_packs():
         assert grid(d).index > columns
         await d.press("shift+tab")
         assert "Favourites" in name_line(d)
-        for _ in range(4):
+        for _ in range(5):
             await d.press("tab")
         assert "Recent" in name_line(d)  # round again
-        await d.press("shift+tab", "enter")
+        await d.press("shift+tab", "shift+tab", "enter")  # past Moving
         assert last(d).media.id == sample.CATS[0].id
 
 
@@ -316,3 +320,151 @@ async def test_the_command_bar():
         assert isinstance(d.app.screen, StickerPicker) and "GIFs" in d.text()
         await d.press("escape", ":", *"sticker", "enter")
         assert "Stickers" in d.text()
+
+
+ITERM = Graphics(iterm=True, cell=(10, 20), half=False)
+
+
+def frames_in(sequence):
+    """How many frames the pictures written in one go have, each."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    found = []
+    for part in sequence.split("\x1b]1337;File=")[1:]:
+        data = base64.b64decode(part.split(":", 1)[1].split("\x07", 1)[0])
+        with Image.open(io.BytesIO(data)) as image:
+            found.append(getattr(image, "n_frames", 1))
+    return found
+
+
+@pytest.fixture
+def written(monkeypatch):
+    out = []
+    monkeypatch.setattr(sixels, "write", lambda widget, data: out.append(data))
+    return out
+
+
+async def look(d):
+    for _ in range(3):
+        await d.settle(0.25)
+
+
+async def test_gifs_move_in_wezterm(written):
+    async with run(size=(120, 40), graphics=ITERM) as d:
+        await d.open(sample.GROUP)
+        await d.press("g")
+        await look(d)
+        shown = grid(d)._spots()
+        assert shown and all(spot.key[-1] for spot in shown)  # each one's animation is there
+        assert all(frames > 1 for frames in frames_in(written[-1]))
+
+
+async def test_moving_the_selection_writes_only_the_two_cells_again(written):
+    async with run(size=(120, 40), graphics=ITERM) as d:
+        await d.open(sample.GROUP)
+        await d.press("g")
+        await look(d)
+        assert len(frames_in(written[-1])) > 2
+        written.clear()
+        await d.press("l")
+        await look(d)
+        # Textual writes those lines across the grid: the first row's five, not the second's.
+        assert [len(frames_in(w)) for w in written] == [5]
+
+
+async def test_still_pictures_where_animations_are_turned_off(written):
+    async with run(size=(120, 40), graphics=ITERM, config=Config(animate=False)) as d:
+        await d.open(sample.GROUP)
+        await d.press("g")
+        await look(d)
+        assert calls(d, "file_animation") == []
+        assert set(frames_in(written[-1])) == {1}
+
+
+@pytest.mark.parametrize(
+    ("keys", "popup"),
+    [(("g",), StickerPicker), (("m",), MediaBrowser), (("m", "p"), ViewerScreen)],
+    ids=["gifs", "media", "viewer"],
+)
+async def test_news_behind_a_popup_leaves_its_pictures_alone(written, keys, popup):
+    """A busy account updates the chats behind every half second: the pictures blinked."""
+    async with run(size=(120, 40), graphics=ITERM) as d:
+        await d.open(sample.GROUP if keys == ("g",) else sample.PHOTOS)
+        await d.press(*keys)
+        await look(d)
+        assert isinstance(d.app.screen, popup) and written
+        written.clear()
+        d.backend.receive(sample.SARA, "news from behind")
+        await look(d)
+        if popup is not ViewerScreen:  # which fills the window
+            assert "news from behind" in d.text()  # drawn around the popup
+        assert written == []
+
+
+def test_only_what_is_around_the_panel():
+    panel = Region(10, 5, 20, 10)
+    assert sixels.around((Region(0, 0, 5, 5),), panel) == [Region(0, 0, 5, 5)]
+    assert sixels.around((Region(12, 6, 4, 4),), panel) == []
+    assert sixels.around((Region(0, 0, 40, 20),), panel) == [
+        Region(0, 0, 40, 5),
+        Region(0, 15, 40, 5),
+        Region(0, 5, 10, 10),
+        Region(30, 5, 10, 10),
+    ]
+
+
+async def test_a_drawing_cut_short_leaves_its_rows_to_the_next(written, monkeypatch):
+    """Pictures arriving one after another cancel the drawing before: its rows were lost."""
+    async with run(size=(120, 40), graphics=ITERM) as d:
+        await d.open(sample.GROUP)
+        await d.press("g")
+        await look(d)
+        shown = grid(d)
+        gallery = shown._gallery
+        real, gate, held = gallery.picture, asyncio.Event(), [True]
+
+        async def slow(*args):
+            if held[0]:
+                await gate.wait()
+            return await real(*args)
+
+        monkeypatch.setattr(gallery, "picture", slow)
+        written.clear()
+        shown.arrived(shown.items[0].id)  # the first row is drawn again, then held
+        await d.pilot.pause(0.3)  # not `settle`: it waits for the held drawing
+        held[0] = False
+        shown.arrived(shown.items[5].id)  # the second row: this drawing replaces that one
+        await d.pilot.pause(0.3)
+        gate.set()
+        await look(d)
+        assert sum(len(frames_in(w)) for w in written) == 7  # both rows: 5 and 2
+
+
+async def test_rows_waiting_in_the_panel_are_written_before_its_pictures(written, monkeypatch):
+    """News behind repaints the screen around the panel. Rows the grid was waiting to have
+    written were left for a later update, which wrote them over the pictures drawn meanwhile."""
+    async with run(size=(120, 40), graphics=ITERM) as d:
+        await d.open(sample.GROUP)
+        await d.press("g")
+        await look(d)
+        shown = grid(d)
+        real = shown._exchange_repaint_regions
+
+        def exchange():
+            regions = real()
+            if regions:
+                written.append("text")
+            return regions
+
+        monkeypatch.setattr(shown, "_exchange_repaint_regions", exchange)
+        written.clear()
+        shown.arrived(shown.items[5].id)  # the second row
+        d.app.screen.refresh(d.app.screen.region)  # as news behind the popup does
+        await look(d)
+        assert not shown._repaint_regions  # nothing is left to be written later
+        assert written[0] == "text" and written[-1] != "text"
+        row = [spot for spot in shown._spots() if spot.y == shown._spots()[5].y]
+        assert len(frames_in(written[-1])) == len(row)

@@ -264,6 +264,14 @@ class Backend(Protocol):
         """The picture of a sticker or GIF from the lists above."""
         ...
 
+    async def animation(self, chat_id: int, message_id: int) -> bytes | None:
+        """The whole file of a GIF or sticker in a message that moves (`animation.animated`)."""
+        return None
+
+    async def file_animation(self, file_id: int) -> bytes | None:
+        """The same for a sticker or GIF from the lists above."""
+        return None
+
     async def edit(
         self,
         chat_id: int,

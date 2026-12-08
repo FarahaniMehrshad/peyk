@@ -44,5 +44,10 @@ class Paths:
         return self.data_dir / "peyk.log"
 
     @property
+    def cache(self) -> Path:
+        """Stickers and saved GIFs, so that they need not be fetched every run."""
+        return self.data_dir / "cache"
+
+    @property
     def lock(self) -> Path:
         return self.data_dir / "peyk.lock"

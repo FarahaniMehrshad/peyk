@@ -9,6 +9,7 @@ from rich.style import Style
 from textual import events, on
 from textual.app import ComposeResult
 from textual.containers import Vertical
+from textual.geometry import Region
 from textual.message import Message as UiMessage
 from textual.screen import ModalScreen
 from textual.strip import Strip
@@ -25,7 +26,7 @@ from peyk.ui.gallery import Gallery
 from peyk.ui.keymap import action_for, pressed
 from peyk.ui.screens.viewer import ViewerScreen
 from peyk.ui.widgets.results import Entry, ResultList
-from peyk.ui.widgets.sixels import SixelLayer, Spot
+from peyk.ui.widgets.sixels import Covering, SixelLayer, Spot
 from peyk.ui.widgets.strips import Row, TextOptions, backdrop
 
 TABS = ("photos", "videos", "voice", "music", "files", "links")
@@ -90,6 +91,10 @@ class MediaGrid(Widget):
         self._first = 0
         self._layer = SixelLayer(self, self._spots)
         self._look_timer: Timer | None = None
+
+    def _set_dirty(self, *regions: Region) -> None:
+        super()._set_dirty(*regions)
+        self._layer.dirty(regions)
 
     def show(self, messages: list[Message]) -> None:
         self.messages, self.index, self._first = messages, 0, 0
@@ -222,7 +227,7 @@ class MediaGrid(Widget):
 
     def _spots(self) -> list[Spot]:
         gallery = self._gallery
-        if not gallery.graphics.sixel:
+        if not gallery.graphics.sharp:
             return []
         cols, rows = CELL
         spots = []
@@ -238,9 +243,9 @@ class MediaGrid(Widget):
             top, left = (rows - 1 - box.rows) // 2, (cols - box.cols) // 2
             x = self.content_region.x + column * cols + left
             y = self.content_region.y + shown * rows + top
-            key = (media.id, image.size, box, background)
-            encode = partial(gallery.sixel, media, image, box, background, 0, box.rows)
-            spots.append(Spot(key, x, y, encode))
+            key = (media.id, image.size, box, background, gallery.playing(media, box))
+            encode = partial(gallery.picture, media, image, box, background, 0, box.rows)
+            spots.append(Spot(key, x, y, encode, box.cols, box.rows))
         return spots
 
     def on_resize(self) -> None:
@@ -264,7 +269,7 @@ class MediaGrid(Widget):
         self.move(0, rows=-1)
 
 
-class MediaBrowser(ModalScreen[Message | None]):
+class MediaBrowser(Covering, ModalScreen[Message | None]):
     """Dismissed with a message to jump to, or None."""
 
     def __init__(
