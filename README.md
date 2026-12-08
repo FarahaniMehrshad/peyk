@@ -224,12 +224,22 @@ first time; pictures in messages are not.
 ## Colours
 
 By default Peyk takes the colours of your terminal, including a see-through background (the palette
-is read when it starts). Other themes ship as JSON: `catppuccin-mocha`, `dracula`, `one-dark-pro`,
-`nord`, `gruvbox`, `tokyo-night`, `monokai`, `solarized-dark`, `solarized-light`, `joey`,
-`cyberdream`. Set
-`theme = "dracula"` under `[appearance]` in `config.toml`, or `:theme` inside Peyk to open the list
-(`j`/`k` move, Enter chooses). Put your own `*.json` files in the themes folder next to
-`config.toml` (same shape as the bundled ones).
+is read when it starts). Other themes ship as JSON:
+
+- Dark: `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `tokyo-night`,
+  `tokyo-night-storm`, `rose-pine`, `rose-pine-moon`, `gruvbox`, `nord`, `dracula`, `one-dark-pro`,
+  `solarized-dark`, `kanagawa-wave`, `everforest-dark`, `ayu-mirage`, `github-dark`, `monokai`,
+  `joey`, `cyberdream`.
+- Light: `catppuccin-latte`, `tokyo-night-day`, `rose-pine-dawn`, `gruvbox-light`,
+  `solarized-light`, `github-light`. In these, coloured text is a little darker than the original
+  palettes, so that it can be read.
+- On the terminal's own background, see-through too: `github-dark-terminal`, GitHub Dark's colours
+  otherwise.
+
+Set `theme = "rose-pine"` under `[appearance]` in `config.toml`, or `:theme` inside Peyk to open the
+list (`j`/`k` move, Enter chooses). Put your own `*.json` files in the themes folder next to
+`config.toml` (same shape as the bundled ones). `"background": "terminal"` in one keeps the
+terminal's own background.
 
 ## Persian, Arabic and Hebrew
 

@@ -1,0 +1,19 @@
+{
+  "name": "catppuccin-macchiato",
+  "dark": true,
+  "primary": "#8aadf4",
+  "secondary": "#c6a0f6",
+  "accent": "#f5bde6",
+  "warning": "#eed49f",
+  "error": "#ed8796",
+  "success": "#a6da95",
+  "foreground": "#cad3f5",
+  "background": "#24273a",
+  "surface": "#363a4f",
+  "panel": "#494d64",
+  "muted": "#8087a2",
+  "on_primary": "#24273a",
+  "edge": "#8aadf4",
+  "bar": "#363a4f",
+  "senders": ["#a6da95", "#8aadf4", "#eed49f", "#c6a0f6", "#f5bde6"]
+}

@@ -14,6 +14,7 @@ from textual.widgets import Input, Static
 from peyk.backend import proxy
 from peyk.secrets import Secrets
 from peyk.ui.widgets.bidi_label import BidiLabel
+from peyk.ui.widgets.hints import Hints
 
 
 def ascii_digits(text: str) -> str:
@@ -74,7 +75,7 @@ class SetupScreen(Screen[Secrets]):
             )
             yield BidiLabel(self._notice, id="message", classes="error")
             back = "Esc: back    " if self._current else ""
-            yield Static(
+            yield Hints(
                 f"Enter: next / save    Up, Down: move    {back}Ctrl+Q: quit",
                 markup=False,
                 classes="hints",

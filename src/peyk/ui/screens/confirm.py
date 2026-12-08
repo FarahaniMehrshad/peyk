@@ -8,10 +8,10 @@ from textual import events
 from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.screen import ModalScreen
-from textual.widgets import Static
 
 from peyk.ui.keymap import pressed
 from peyk.ui.widgets.bidi_label import BidiLabel
+from peyk.ui.widgets.hints import Hints
 from peyk.ui.widgets.strips import TextOptions
 
 
@@ -55,7 +55,7 @@ class ChoiceScreen(ModalScreen[str | None]):
                     yield BidiLabel(f"{answer.key}: {answer.label}", classes="answer")
             else:
                 hints = "    ".join(f"{a.key}: {a.label}" for a in self._answers) + "    "
-            yield Static(f"{hints}n or Esc: cancel", markup=False, classes="hints")
+            yield Hints(f"{hints}n or Esc: cancel", markup=False, classes="hints")
 
     def on_key(self, event: events.Key) -> None:
         key = pressed(event)

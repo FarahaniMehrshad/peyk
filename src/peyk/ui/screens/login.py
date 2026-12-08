@@ -19,6 +19,7 @@ from textual.widgets import Input, Static
 from peyk.backend.base import AuthStep, Backend, BackendError, CodeSent, ErrorKind
 from peyk.ui.screens.setup import ascii_digits
 from peyk.ui.widgets.bidi_label import BidiLabel
+from peyk.ui.widgets.hints import Hints
 
 
 class Stage(Enum):
@@ -75,7 +76,7 @@ class LoginScreen(Screen[None]):
             yield BidiLabel(id="prompt", classes="help")
             yield Input(id="field")
             yield BidiLabel(id="message", classes="error")
-            yield Static("", id="hints", markup=False, classes="hints")
+            yield Hints("", id="hints", markup=False, classes="hints")
 
     def on_mount(self) -> None:
         self._connect()

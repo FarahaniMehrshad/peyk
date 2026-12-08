@@ -16,6 +16,7 @@ from peyk.keys import pretty
 from peyk.text import format as fmt
 from peyk.ui.keymap import pressed
 from peyk.ui.widgets.bidi_label import BidiLabel
+from peyk.ui.widgets.hints import Hints
 from peyk.ui.widgets.strips import TextOptions
 
 TICK = 0.1
@@ -47,7 +48,7 @@ class RecordScreen(ModalScreen[np.ndarray | None]):
                 lam_alef=self._options.lam_alef,
             )
             yield Static("", id="recording")
-            yield Static(f"{send}: send    Esc: throw away", markup=False, classes="hints")
+            yield Hints(f"{send}: send    Esc: throw away", markup=False, classes="hints")
 
     def on_mount(self) -> None:
         self.tick()

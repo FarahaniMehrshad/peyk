@@ -4,11 +4,11 @@ from textual import events, on
 from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.screen import ModalScreen
-from textual.widgets import Static
 
 from peyk.keys import hints
 from peyk.models import Button
 from peyk.ui.keymap import action_for, pressed
+from peyk.ui.widgets.hints import Hints
 from peyk.ui.widgets.results import Entry, ResultList
 from peyk.ui.widgets.strips import TextOptions
 
@@ -26,7 +26,7 @@ class ButtonPicker(ModalScreen[tuple[int, int] | None]):
         move = hints(self._keys, ("down up", "move"), ("page_down page_up", "page"))
         with Vertical(classes="frame"), Vertical(classes="finder"):
             yield ResultList(self._options)
-            yield Static(f"{move}  Enter choose  Esc cancel", markup=False, classes="finder-hints")
+            yield Hints(f"{move}  Enter choose  Esc cancel", markup=False, classes="finder-hints")
 
     @property
     def results(self) -> ResultList:

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from textual import events
 from textual.app import ComposeResult
-from textual.containers import Vertical
+from textual.containers import Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from peyk.ui.keymap import pressed
+from peyk.ui.widgets.hints import Hints
 
 
 class ThemePicker(ModalScreen[str | None]):
@@ -23,7 +24,8 @@ class ThemePicker(ModalScreen[str | None]):
     def compose(self) -> ComposeResult:
         with Vertical(classes="frame small"), Vertical(classes="dialog"):
             yield Static("Theme", markup=False, classes="title")
-            with Vertical(id="theme-list"):
+            # Not focused: j/k move the choice, and the list follows it.
+            with VerticalScroll(id="theme-list", can_focus=False):
                 for i, name in enumerate(self._names):
                     mark = "•" if name == self._current else " "
                     digit = str(i + 1) if i < 9 else ("0" if i == 9 else " ")
@@ -33,7 +35,7 @@ class ThemePicker(ModalScreen[str | None]):
                         classes="theme-row",
                         id=f"theme-{i}",
                     )
-            yield Static("j/k move  Enter choose  Esc cancel", markup=False, classes="hints")
+            yield Hints("j/k move  Enter choose  Esc cancel", markup=False, classes="hints")
 
     def on_mount(self) -> None:
         self._paint()
@@ -42,6 +44,8 @@ class ThemePicker(ModalScreen[str | None]):
         for i in range(len(self._names)):
             row = self.query_one(f"#theme-{i}", Static)
             row.set_class(i == self._index, "selected")
+            if i == self._index:
+                row.scroll_visible(animate=False)
 
     def _move(self, step: int) -> None:
         if not self._names:

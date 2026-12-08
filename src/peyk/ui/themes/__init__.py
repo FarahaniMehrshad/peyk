@@ -44,6 +44,14 @@ _BASE = (
     "panel",
 )
 _PEYK = ("muted", "on_primary", "edge", "bar")
+# "background": "terminal" in a theme file: the terminal's own, so that a see-through window
+# stays see-through.
+OWN_BACKGROUND = "terminal"
+_SEE_THROUGH = {
+    "scrollbar-background": "ansi_default",
+    "scrollbar-background-hover": "ansi_default",
+    "scrollbar-background-active": "ansi_default",
+}
 
 
 class ThemeError(Exception):
@@ -153,6 +161,20 @@ def theme_from_json(data: dict[str, Any]) -> Theme:
                 raise ThemeError("senders must be a list of 5 colour strings")
             variables[f"sender-{i}"] = colour.strip()
 
+    if kwargs.get("background", "").lower() == OWN_BACKGROUND:
+        # Only the terminal's own colours are left alone by Textual, not turned into others.
+        kwargs["background"], kwargs["ansi"] = "ansi_default", True
+        variables.update(_SEE_THROUGH)
+        # Textual's own widgets need these in a theme of terminal colours.
+        variables.update({"ansi-background": "ansi_default", "ansi-foreground": "ansi_default"})
+        # In one, Textual makes the surface and panel see-through too: given again, they stay.
+        for key in ("surface", "panel"):
+            if key in kwargs:
+                variables.setdefault(key, kwargs[key])
+        if "panel" in kwargs:
+            variables.setdefault("border-blurred", kwargs["panel"])
+            variables.setdefault("scrollbar", kwargs["panel"])
+
     if variables:
         kwargs["variables"] = variables
     return Theme(**kwargs)
@@ -218,9 +240,7 @@ def _terminal(
             "border": primary,
             "border-blurred": line,
             "scrollbar": line,
-            "scrollbar-background": "ansi_default",
-            "scrollbar-background-hover": "ansi_default",
-            "scrollbar-background-active": "ansi_default",
+            **_SEE_THROUGH,
         },
     )
 

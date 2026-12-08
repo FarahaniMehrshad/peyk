@@ -19,6 +19,7 @@ from peyk.text import format as fmt
 from peyk.ui.gallery import Gallery
 from peyk.ui.keymap import action_for, pressed
 from peyk.ui.widgets.bidi_label import BidiLabel
+from peyk.ui.widgets.hints import Hints
 from peyk.ui.widgets.sixels import Covering, SixelLayer, Spot
 from peyk.ui.widgets.strips import TextOptions, backdrop
 
@@ -138,7 +139,7 @@ class ViewerScreen(Covering, ModalScreen[Message | None]):
             yield Picture(self._gallery)
             yield BidiLabel("", mode=self._options.mode, lam_alef=self._options.lam_alef,
                             id="viewer-text")  # fmt: skip
-            yield Static("", markup=False, id="viewer-hints")
+            yield Hints("", markup=False, id="viewer-hints")
 
     def on_mount(self) -> None:
         self._show()

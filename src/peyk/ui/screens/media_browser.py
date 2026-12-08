@@ -25,6 +25,7 @@ from peyk.text import format as fmt
 from peyk.ui.gallery import Gallery
 from peyk.ui.keymap import action_for, pressed
 from peyk.ui.screens.viewer import ViewerScreen
+from peyk.ui.widgets.hints import Hints
 from peyk.ui.widgets.results import Entry, ResultList
 from peyk.ui.widgets.sixels import Covering, SixelLayer, Spot
 from peyk.ui.widgets.strips import Row, TextOptions, backdrop
@@ -303,7 +304,7 @@ class MediaBrowser(Covering, ModalScreen[Message | None]):
                 yield MediaGrid(self._gallery, self._options)
                 yield ResultList(self._options, id="media-list")
             yield Static("", markup=False, id="media-name")
-            yield Static("", markup=False, classes="finder-hints")
+            yield Hints("", markup=False, classes="finder-hints")
 
     def on_mount(self) -> None:
         title = self._chat.title.replace("[", r"\[")

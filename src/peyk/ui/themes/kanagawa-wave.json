@@ -1,0 +1,19 @@
+{
+  "name": "kanagawa-wave",
+  "dark": true,
+  "primary": "#7e9cd8",
+  "secondary": "#957fb8",
+  "accent": "#d27e99",
+  "warning": "#e6c384",
+  "error": "#ed5050",
+  "success": "#98bb6c",
+  "foreground": "#dcd7ba",
+  "background": "#1f1f28",
+  "surface": "#3a3a4a",
+  "panel": "#54546d",
+  "muted": "#727169",
+  "on_primary": "#1f1f28",
+  "edge": "#7e9cd8",
+  "bar": "#3a3a4a",
+  "senders": ["#98bb6c", "#7e9cd8", "#e6c384", "#957fb8", "#d27e99"]
+}

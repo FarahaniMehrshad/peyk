@@ -14,7 +14,7 @@ from textual.widget import Widget
 
 from peyk.models import Chat, Kind
 from peyk.text import format as fmt
-from peyk.ui.widgets.strips import Row, TextOptions, ink
+from peyk.ui.widgets.strips import SENDER_COLOURS, Row, TextOptions, ink, person_colour
 
 ROWS = 2
 
@@ -39,19 +39,28 @@ def _preview_text(text: str) -> str:
 
 class ChatList(Widget):
     COMPONENT_CLASSES = {
-        "chatlist--selected", "chatlist--open", "chatlist--title", "chatlist--dim",
+        "chatlist--selected", "chatlist--open", "chatlist--dim",
         "chatlist--badge", "chatlist--badge-muted", "chatlist--mention", "chatlist--doing",
+        "chatlist--ticks", "chatlist--new",
+        *(f"chatlist--sender-{i}" for i in range(SENDER_COLOURS)),
     }  # fmt: skip
     DEFAULT_CSS = """
     ChatList { height: 1fr; }
     ChatList > .chatlist--selected { background: $surface; }
     ChatList > .chatlist--open { color: $primary; text-style: bold; }
-    ChatList > .chatlist--title { text-style: bold; }
     ChatList > .chatlist--dim { color: $text-muted; }
     ChatList > .chatlist--badge { color: $on-primary; background: $primary; }
     ChatList > .chatlist--badge-muted { color: $text-muted; }
     ChatList > .chatlist--doing { color: $accent; }
     ChatList > .chatlist--mention { color: $warning; text-style: bold; }
+    ChatList > .chatlist--ticks { color: $success; }
+    ChatList > .chatlist--new { color: $accent; text-style: bold; }
+    ChatList > .chatlist--sender-0 { color: $sender-0; text-style: bold; }
+    ChatList > .chatlist--sender-1 { color: $sender-1; text-style: bold; }
+    ChatList > .chatlist--sender-2 { color: $sender-2; text-style: bold; }
+    ChatList > .chatlist--sender-3 { color: $sender-3; text-style: bold; }
+    ChatList > .chatlist--sender-4 { color: $sender-4; text-style: bold; }
+    ChatList > .chatlist--sender-5 { color: $sender-5; text-style: bold; }
     """
 
     class Opened(Message):
@@ -150,11 +159,15 @@ class ChatList(Widget):
         outgoing = chat.last and chat.last.outgoing and not chat.last.service
         if chat.last and outgoing and chat.kind is not Kind.SAVED:
             ticks = "✓✓ " if chat.last.id <= chat.read_outbox else "✓ "
-        right = f"{'^ ' if chat.pin else ''}{ticks}{when} "
-        title, cells = self._options.fit(chat.title, row.left - len(right) - 1)
-        row.add(title, cells, self._style("open" if chat.id == self.open_chat else "title"))
-        row.space(row.left - len(right))
-        return row.add(right, len(right), self._style("dim")).strip()
+        pin = "^ " if chat.pin else ""
+        right = len(pin) + len(ticks) + len(when) + 1
+        title, cells = self._options.fit(chat.title, row.left - right - 1)
+        # Each chat in its own colour, as its person's name in groups: the theme's name colours.
+        row.add(title, cells, self._style(person_colour(chat.id)))
+        row.space(row.left - right)
+        row.add(pin, len(pin), self._style("dim")).add(ticks, len(ticks), self._style("ticks"))
+        fresh = chat.unread or chat.marked_unread
+        return row.add(f"{when} ", len(when) + 1, self._style("new" if fresh else "dim")).strip()
 
     def _preview_line(self, row: Row, chat: Chat) -> Strip:
         badge = ""

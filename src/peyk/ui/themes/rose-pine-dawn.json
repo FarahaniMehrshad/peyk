@@ -1,0 +1,19 @@
+{
+  "name": "rose-pine-dawn",
+  "dark": false,
+  "primary": "#907aa9",
+  "secondary": "#736287",
+  "accent": "#965b58",
+  "warning": "#8c5e1f",
+  "error": "#a2596e",
+  "success": "#45767f",
+  "foreground": "#575279",
+  "background": "#faf4ed",
+  "surface": "#ece7e3",
+  "panel": "#dfdad9",
+  "muted": "#898494",
+  "on_primary": "#faf4ed",
+  "edge": "#907aa9",
+  "bar": "#ece7e3",
+  "senders": ["#45767f", "#8c5e1f", "#736287", "#965b58", "#a2596e"]
+}

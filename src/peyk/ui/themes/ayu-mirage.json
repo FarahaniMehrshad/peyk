@@ -1,0 +1,19 @@
+{
+  "name": "ayu-mirage",
+  "dark": true,
+  "primary": "#ffcc66",
+  "secondary": "#dfbfff",
+  "accent": "#f28779",
+  "warning": "#ffa659",
+  "error": "#ff6666",
+  "success": "#87d96c",
+  "foreground": "#cccac2",
+  "background": "#1f2430",
+  "surface": "#484f5e",
+  "panel": "#707a8c",
+  "muted": "#707a8c",
+  "on_primary": "#1f2430",
+  "edge": "#ffcc66",
+  "bar": "#484f5e",
+  "senders": ["#87d96c", "#5ccfe6", "#ffa659", "#dfbfff", "#f28779"]
+}

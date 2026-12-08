@@ -1,0 +1,19 @@
+{
+  "name": "gruvbox-light",
+  "dark": false,
+  "primary": "#af3a03",
+  "secondary": "#8f3f71",
+  "accent": "#9d0006",
+  "warning": "#915e10",
+  "error": "#9d0006",
+  "success": "#6d680d",
+  "foreground": "#3c3836",
+  "background": "#fbf1c7",
+  "surface": "#e8dab4",
+  "panel": "#d5c4a1",
+  "muted": "#928374",
+  "on_primary": "#fbf1c7",
+  "edge": "#af3a03",
+  "bar": "#e8dab4",
+  "senders": ["#6d680d", "#076678", "#915e10", "#8f3f71", "#9d0006"]
+}

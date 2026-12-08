@@ -1,0 +1,19 @@
+{
+  "name": "rose-pine-moon",
+  "dark": true,
+  "primary": "#c4a7e7",
+  "secondary": "#c4a7e7",
+  "accent": "#ea9a97",
+  "warning": "#f6c177",
+  "error": "#eb6f92",
+  "success": "#9ccfd8",
+  "foreground": "#e0def4",
+  "background": "#232136",
+  "surface": "#343148",
+  "panel": "#44415a",
+  "muted": "#6e6a86",
+  "on_primary": "#232136",
+  "edge": "#c4a7e7",
+  "bar": "#343148",
+  "senders": ["#9ccfd8", "#f6c177", "#c4a7e7", "#ea9a97", "#eb6f92"]
+}

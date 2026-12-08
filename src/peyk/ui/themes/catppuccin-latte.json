@@ -1,0 +1,19 @@
+{
+  "name": "catppuccin-latte",
+  "dark": false,
+  "primary": "#1e66f5",
+  "secondary": "#8839ef",
+  "accent": "#8c477a",
+  "warning": "#865511",
+  "error": "#d20f39",
+  "success": "#2d701e",
+  "foreground": "#4c4f69",
+  "background": "#eff1f5",
+  "surface": "#d6d8e0",
+  "panel": "#bcc0cc",
+  "muted": "#7e8191",
+  "on_primary": "#eff1f5",
+  "edge": "#1e66f5",
+  "bar": "#d6d8e0",
+  "senders": ["#2d701e", "#1b5cdc", "#865511", "#8839ef", "#8c477a"]
+}

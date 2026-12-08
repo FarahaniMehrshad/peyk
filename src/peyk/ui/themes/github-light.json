@@ -1,0 +1,19 @@
+{
+  "name": "github-light",
+  "dark": false,
+  "primary": "#0969da",
+  "secondary": "#8250df",
+  "accent": "#bf3989",
+  "warning": "#9a6700",
+  "error": "#cf222e",
+  "success": "#1a7f37",
+  "foreground": "#24292f",
+  "background": "#ffffff",
+  "surface": "#e8ebee",
+  "panel": "#d0d7de",
+  "muted": "#57606a",
+  "on_primary": "#ffffff",
+  "edge": "#0969da",
+  "bar": "#e8ebee",
+  "senders": ["#1a7f37", "#0969da", "#9a6700", "#8250df", "#bf3989"]
+}

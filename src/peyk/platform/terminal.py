@@ -23,6 +23,18 @@ def wezterm() -> bool:
     return os.environ.get("TERM_PROGRAM") == "WezTerm"
 
 
+WEZTERM_TITLE = "wezterm"  # WezTerm's own: while a pane has it, the tab shows the program's name
+
+
+def tab_title(title: str | None) -> str:
+    """WezTerm's tab title. None gives the tab back to the name of the program running in it.
+
+    The console between Peyk and WezTerm (ConPTY) keeps the title API and OSC 0 to itself, and
+    WezTerm goes on showing python.exe; only OSC 2 gets through.
+    """
+    return f"\x1b]2;{title or WEZTERM_TITLE}\x1b\\"
+
+
 def wezterm_cell() -> tuple[int, int] | None:
     """Pixels per cell, from WezTerm itself.
 
