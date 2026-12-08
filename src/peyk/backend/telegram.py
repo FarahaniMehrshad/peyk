@@ -20,7 +20,7 @@ from telethon.network.connection import (
 )
 from telethon.tl.custom.file import File
 
-from peyk import __version__, images
+from peyk import __version__, animation, images
 from peyk.backend import convert
 from peyk.backend.base import (
     AuthStep,
@@ -1144,6 +1144,28 @@ class TelegramBackend:
             )
 
         return await self._with_document(file_id, fetch)
+
+    async def animation(self, chat_id: int, message_id: int) -> bytes | None:
+        async def fetch(raw: Any, tick: Progress) -> bytes | None:
+            return await self._moving(raw, raw.file, tick)
+
+        return await self._transfer(chat_id, message_id, fetch, lambda done, total: None)
+
+    async def file_animation(self, file_id: int) -> bytes | None:
+        async def fetch(doc: Any) -> bytes | None:
+            return await self._watched(
+                lambda tick: self._moving(doc, File(doc), tick), lambda done, total: None
+            )
+
+        return await self._with_document(file_id, fetch)
+
+    async def _moving(self, source: Any, file: Any, tick: Progress) -> bytes | None:
+        """`source` is a message or a document."""
+        if not file or file.mime_type not in (*animation.VIDEO, animation.LOTTIE):
+            return None
+        if not 0 < (file.size or 0) <= animation.MAX_BYTES:
+            return None
+        return await self._need_client().download_media(source, bytes, progress_callback=tick)
 
     async def _with_document(self, file_id: int, use: Callable[[Any], Awaitable[T]]) -> T:
         """References to files expire; then the list it came from is fetched again."""

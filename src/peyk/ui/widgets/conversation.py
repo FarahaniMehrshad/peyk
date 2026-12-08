@@ -727,7 +727,7 @@ class Conversation(Widget):
 
     def _spots(self) -> list[Spot]:
         gallery = self._gallery
-        if not gallery or not gallery.graphics.sixel:
+        if not gallery or not gallery.graphics.sharp:
             return []
         rows = self.size.height - (1 if self.note and self._blocks else 0)
         spots = []
@@ -737,11 +737,12 @@ class Conversation(Widget):
             if image is None or place.hidden or first >= last:
                 continue
             background = place.background
-            key = (place.media.id, image.size, place.box, first, last, background)
+            key = (place.media.id, image.size, place.box, first, last, background,
+                   gallery.playing(place.media, place.box))  # fmt: skip
             x = self.region.x + GUTTER + place.indent
             y = self.region.y + y + first
             encode = partial(
-                gallery.sixel, place.media, image, place.box, background, first, last
+                gallery.picture, place.media, image, place.box, background, first, last
             )
             spots.append(Spot(key, x, y, encode))
         return spots

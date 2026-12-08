@@ -1,5 +1,6 @@
 import pytest
 from bidi.algorithm import get_display
+from rich.cells import cell_len
 
 from peyk.text.bidi import ZWJ, ZWNJ, direction, layout, shape
 
@@ -106,6 +107,20 @@ def test_undrawable_sequences_become_plain_text(text, shown):
     (line,) = layout("س " + text + " ب", 80)
     assert shown.strip() in line.text
     assert layout(text, 80, "off")[0].text == text
+
+
+def test_windows_terminal_widths():
+    (line,) = layout("☀️ ❤️ ☔ 🇮🇷", 80)
+    assert line.text == "☀️ ❤️ ☔ IR"
+    assert line.width == cell_len("☀️ ❤️ ☔ 🇮🇷") == 2 + 1 + 2 + 1 + 2 + 1 + 2
+    assert layout("1️⃣", 80)[0].text == "1"
+
+
+def test_wezterm_widths(wezterm_widths):
+    (line,) = layout("☀️ ❤️ ☔ 🇮🇷", 80)
+    assert line.text == "☀️ ❤️ ☔ 🇮🇷"  # U+FE0F is left out when drawn
+    assert line.width == cell_len(line.text) == 1 + 1 + 1 + 1 + 2 + 1 + 2  # ☔ is wide anyway
+    assert layout("1️⃣", 80)[0].text == "1"
 
 
 def test_invisible_controls_are_not_drawn():

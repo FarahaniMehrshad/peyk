@@ -3,10 +3,11 @@ import threading
 from types import ModuleType, SimpleNamespace
 
 import pytest
+import rich.cells
 
 from peyk import audio, files
 from peyk.paths import Paths
-from peyk.platform import clipboard, notify, opener
+from peyk.platform import clipboard, notify, opener, terminal
 
 
 @pytest.fixture(autouse=True)
@@ -16,7 +17,21 @@ def home(tmp_path, monkeypatch):
     for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy",
                  "all_proxy"):  # fmt: skip
         monkeypatch.delenv(name, raising=False)
+    # The same results in whichever terminal the tests run, and WezTerm is never asked.
+    for name in ("TERM_PROGRAM", "WEZTERM_PANE", "WEZTERM_EXECUTABLE_DIR", "WT_SESSION"):
+        monkeypatch.delenv(name, raising=False)
     return Paths.default()
+
+
+@pytest.fixture
+def wezterm_widths(monkeypatch):
+    """Character widths as Peyk measures them in WezTerm."""
+    monkeypatch.setenv("TERM_PROGRAM", "WezTerm")
+    narrow = terminal.narrow_table(rich.cells.load_cell_table)
+    monkeypatch.setattr(rich.cells, "load_cell_table", narrow)
+    rich.cells.cached_cell_len.cache_clear()
+    yield
+    rich.cells.cached_cell_len.cache_clear()
 
 
 @pytest.fixture(autouse=True)

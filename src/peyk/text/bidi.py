@@ -29,6 +29,8 @@ from bidi import algorithm as _ba
 from bidi.mirror import MIRRORED
 from rich.cells import split_graphemes
 
+from peyk.platform import terminal
+
 Mode = Literal["reorder", "shape", "terminal", "off"]
 LamAlef = Literal["stretch", "split", "font"]
 Direction = Literal["ltr", "rtl"]
@@ -172,10 +174,16 @@ def _is_regional(text: str) -> bool:
 
 
 def _drawable(glyph: str, width: int) -> tuple[str, int]:
-    """Replace sequences Windows Terminal cannot draw: keycaps and flags."""
+    """Sequences as this terminal draws them.
+
+    Keycaps: Windows Terminal cannot draw them, WezTerm squeezes them into one cell.
+    Flags: Windows Terminal cannot draw them either; WezTerm can.
+    """
     if glyph.endswith(_KEYCAP):
         return glyph[0], 1
     if len(glyph) == 2 and all(_is_regional(c) for c in glyph):
+        if terminal.wezterm():
+            return glyph, 2
         letters = "".join(chr(ord(c) - 0x1F1E6 + ord("A")) for c in glyph)
         return letters, 2
     return glyph, width

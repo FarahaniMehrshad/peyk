@@ -5,6 +5,7 @@ from __future__ import annotations
 from textual import events
 from textual.app import ComposeResult
 from textual.containers import Vertical
+from textual.geometry import Region
 from textual.screen import ModalScreen
 from textual.strip import Strip
 from textual.widget import Widget
@@ -18,7 +19,7 @@ from peyk.text import format as fmt
 from peyk.ui.gallery import Gallery
 from peyk.ui.keymap import action_for, pressed
 from peyk.ui.widgets.bidi_label import BidiLabel
-from peyk.ui.widgets.sixels import SixelLayer, Spot
+from peyk.ui.widgets.sixels import Covering, SixelLayer, Spot
 from peyk.ui.widgets.strips import TextOptions, backdrop
 
 GROW = 3.0
@@ -33,6 +34,10 @@ class Picture(Widget):
         self._message: Message | None = None
         self._rows: list[Strip] = []
         self._layer = SixelLayer(self, self._spots)
+
+    def _set_dirty(self, *regions: Region) -> None:
+        super()._set_dirty(*regions)
+        self._layer.dirty(regions)
 
     def show(self, message: Message) -> None:
         self._message = message
@@ -87,7 +92,7 @@ class Picture(Widget):
     def _spots(self) -> list[Spot]:
         box = self._box()
         media = self._message.media if self._message else None
-        if box is None or media is None or not self._gallery.graphics.sixel:
+        if box is None or media is None or not self._gallery.graphics.sharp:
             return []
         image = self._gallery.best(media)
         if image is None:
@@ -96,16 +101,20 @@ class Picture(Widget):
         background = backdrop(self)
         return [
             Spot(
-                (media.id, image.size, box),
+                (media.id, image.size, box, self._gallery.playing(media, box)),
                 self.region.x + left,
                 self.region.y + top,
-                lambda: self._gallery.sixel(media, image, box, background, 0, box.rows),
+                lambda: self._gallery.picture(media, image, box, background, 0, box.rows),
+                box.cols,
+                box.rows,
             )
         ]
 
 
-class ViewerScreen(ModalScreen[Message | None]):
+class ViewerScreen(Covering, ModalScreen[Message | None]):
     """Dismissed with a message to open in another program, if any."""
+
+    PANEL = ".viewer"
 
     def __init__(
         self,

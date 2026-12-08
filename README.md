@@ -12,8 +12,16 @@ Persian, Arabic and Hebrew text. One account; no secret chats or calls.
 
 ## Install
 
-You need Windows 10 or 11 and [Windows Terminal](https://aka.ms/terminal) (1.22 or later shows
-pictures sharply). Python is not needed: uv brings its own.
+You need Windows 10 or 11 and a terminal: [WezTerm](https://wezterm.org) shows pictures sharpest,
+in all their colours, and flags as flags; [Windows Terminal](https://aka.ms/terminal) works too
+(1.22 or later shows pictures sharply). Python is not needed: uv brings its own.
+
+Take WezTerm's nightly build: the last stable release, from 2024, comes with an old Windows
+console layer that breaks the frames of Peyk's panes. Download `WezTerm-nightly-setup.exe`, or the
+`.zip` to run it without installing, from the
+[nightly release](https://github.com/wezterm/wezterm/releases/tag/nightly). winget's
+`wez.wezterm.nightly` often fails with "Installer hash does not match": the build changes every
+night.
 
 1. Install [uv](https://docs.astral.sh/uv/), in PowerShell:
 
@@ -201,10 +209,17 @@ Windows may be keeping the microphone from desktop apps: Settings > Privacy & se
 
 ## Pictures
 
-Pictures show between the messages, sharp if the terminal supports Sixel (Windows Terminal 1.22),
-otherwise as coloured blocks. `p` fills the window with one; `h` `l` walk through the others.
+Pictures show between the messages: sharpest in WezTerm, with all their colours and real
+transparency; sharp in Windows Terminal 1.22 or later (Sixel); elsewhere as coloured blocks. `p` fills the window with one; `h` `l` walk through the others.
 Spoilers stay covered until you select them. They are kept in memory only. In `config.toml`,
-`[images] inline = false` leaves only `p`, and `mode = "off"` turns them off.
+`[images] inline = false` leaves only `p`, and `mode = "off"` turns them off (`"iterm"`, `"sixel"`
+and `"blocks"` choose a way to draw them).
+
+In WezTerm, GIFs and stickers that move play, in messages and in the `s` and `g` pickers: each
+shows still at once and starts moving when it is ready. `[images] animate = false` keeps them
+still, as other terminals show them. Your own stickers and saved GIFs, and their animations, are
+kept on disk (in `cache` next to the log, up to 300 MB), so the pickers open quickly after the
+first time; pictures in messages are not.
 
 ## Colours
 
@@ -220,9 +235,29 @@ is read when it starts). Other themes ship as JSON: `catppuccin-mocha`, `dracula
 
 ![A chat in Persian, with a reply, a photo shown in the terminal and a link](docs/persian.png)
 
-Windows Terminal joins letters but does not order them, so Peyk does. Use a terminal font that has
-the letters: Cascadia Mono does; many Nerd Fonts do not, and then Windows borrows one that does not
-fit the grid. A list keeps your font and adds Persian, in the profile's settings:
+Terminals join letters but do not order them, so Peyk does. In WezTerm, leave its own
+`bidi_enabled` off (the default): it would reorder whole screen rows, across Peyk's panes. WezTerm
+draws lam-alef as one letter; in Windows Terminal Peyk stretches it (`lam_alef` under `[text]`).
+
+Use a monospaced terminal font that has the letters: Cascadia Mono 2111 or later does; many Nerd
+Fonts do not. A proportional font such as Segoe UI or Vazir leaves gaps between the letters.
+
+In WezTerm, the Cascadia Mono that comes with Windows (2102) has no Persian letters, so WezTerm falls
+back to Segoe UI. Unpack the `ttf/static/CascadiaMono-*.ttf` files from the
+[Cascadia release](https://github.com/microsoft/cascadia-code/releases) into
+`%USERPROFILE%\.config\wezterm\fonts` and add them after your font in `.wezterm.lua`. Loaded from
+that folder, they win over the Windows copy of the same name:
+
+```lua
+config.font_dirs = { wezterm.home_dir .. '/.config/wezterm/fonts' }
+config.font = wezterm.font_with_fallback {
+  'Hack Nerd Font',
+  -- Cascadia's cells are 0.586 em wide; most fonts' 0.6. Scaled, the letters fill the cells.
+  { family = 'Cascadia Mono', scale = 1.024 },
+}
+```
+
+Windows Terminal brings its own, newer Cascadia Mono. The profile's settings take a list too:
 
 ```json
 "font": { "face": "Hack Nerd Font, Cascadia Mono" }

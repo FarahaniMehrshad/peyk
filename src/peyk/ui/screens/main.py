@@ -25,12 +25,13 @@ from peyk.backend.base import (
     MessagesRemoved,
     Unsubscribe,
 )
+from peyk.cache import FileCache
 from peyk.config import Config
 from peyk.files import default_folder
 from peyk.keys import hints, pretty
 from peyk.models import Chat, State, User
 from peyk.outbox import Outbox
-from peyk.platform import notify
+from peyk.platform import notify, terminal
 from peyk.platform.graphics import Graphics
 from peyk.platform.notify import Notifier
 from peyk.store import ALL, Change, Store
@@ -95,14 +96,19 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
         notifier: Notifier | None = None,
         audio: Audio | None = None,
         config_path: Path | None = None,
+        cache: Path | None = None,
     ) -> None:
-        """`config_path`: where settings changed in Peyk are kept; None keeps them for this run."""
+        """`config_path`: where settings changed in Peyk are kept; None keeps them for this run.
+
+        `cache`: where stickers and saved GIFs are kept between runs; None keeps them in memory.
+        """
         super().__init__()
         config = config or Config()
         self._backend = backend
         self._audio: Audio = audio or SoundDevice()  # touches no device until asked
         self._decoded: OrderedDict[tuple[int, int], tuple[np.ndarray, int]] = OrderedDict()
-        self._options = TextOptions(config.rtl, config.lam_alef, config.maps)  # type: ignore[arg-type]
+        lam_alef = terminal.lam_alef(config.lam_alef)
+        self._options = TextOptions(config.rtl, lam_alef, config.maps)  # type: ignore[arg-type]
         self._formatting = config.formatting
         self._keys = config.keys
         self._me: User | None = None
@@ -122,6 +128,8 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
             graphics or Graphics(),
             lambda work: self.run_worker(work, group="pictures"),
             self._pictures_changed,
+            animate=config.animate,
+            cache=FileCache(cache) if cache else None,
         )
         self._inline = config.inline_images and self.gallery.graphics.on
         self.folder_for_files = (
