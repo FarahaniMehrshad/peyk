@@ -1,0 +1,19 @@
+{
+  "name": "rose-pine",
+  "dark": true,
+  "primary": "#c4a7e7",
+  "secondary": "#c4a7e7",
+  "accent": "#ebbcba",
+  "warning": "#f6c177",
+  "error": "#eb6f92",
+  "success": "#9ccfd8",
+  "foreground": "#e0def4",
+  "background": "#191724",
+  "surface": "#2c2a3b",
+  "panel": "#403d52",
+  "muted": "#6e6a86",
+  "on_primary": "#191724",
+  "edge": "#c4a7e7",
+  "bar": "#2c2a3b",
+  "senders": ["#9ccfd8", "#f6c177", "#c4a7e7", "#ebbcba", "#eb6f92"]
+}

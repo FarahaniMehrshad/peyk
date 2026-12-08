@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 from rich.text import Text
+from textual.content import Content
 from textual.reactive import reactive
 from textual.widget import Widget
 
 from peyk.backend.base import Link
+from peyk.ui.widgets.hints import keyed
 
+# In the theme's colours.
 _LOOK = {
-    Link.ONLINE: ("●", "online", "green"),
-    Link.CONNECTING: ("◌", "connecting", "yellow"),
-    Link.OFFLINE: ("○", "offline", "red"),
+    Link.ONLINE: ("●", "online", "$success"),
+    Link.CONNECTING: ("◌", "connecting", "$warning"),
+    Link.OFFLINE: ("○", "offline", "$error"),
 }
 
 
@@ -24,22 +27,19 @@ class StatusBar(Widget):
     notice: reactive[str] = reactive("")
     mode: reactive[str] = reactive("")
 
-    def render(self) -> Text:
+    def render(self) -> Content:
         mark, name, colour = _LOOK[self.link]
         width = self.content_size.width
-        left = Text.assemble((mark, colour), " ", name, end="", no_wrap=True)
+        left = Content.assemble((mark, colour), " ", name)
         if self.mode:
-            left = Text.assemble(
-                (f" {self.mode} ", "reverse"), " ", (mark, colour), " ", name, end="", no_wrap=True
-            )
+            left = Content.assemble((f" {self.mode} ", "bold $on-primary on $primary"), " ", left)
         if self.notice:
-            left.append(f"  {self.notice}", "yellow")
-        packed = _pack(self.hints, width - left.cell_len - 2)
+            left = left.append_text(f"  {self.notice}", "$warning")
+        packed = _pack(self.hints, width - left.cell_length - 2)
         if packed:
-            gap = width - left.cell_len - Text(packed).cell_len
-            left.append(" " * gap + packed)
-        left.truncate(width, overflow="ellipsis")
-        return left
+            gap = width - left.cell_length - Text(packed).cell_len
+            left = Content.assemble(left, " " * gap, keyed(packed))
+        return left.truncate(width, ellipsis=True)
 
 
 def _pack(hints: str, room: int) -> str:

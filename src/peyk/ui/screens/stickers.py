@@ -24,6 +24,7 @@ from peyk.models import Media, StickerPack
 from peyk.text import format as fmt
 from peyk.ui.gallery import Gallery
 from peyk.ui.keymap import action_for, pressed
+from peyk.ui.widgets.hints import Hints
 from peyk.ui.widgets.sixels import Covering, SixelLayer, Spot
 from peyk.ui.widgets.strips import Row, TextOptions, backdrop
 
@@ -330,7 +331,7 @@ class StickerPicker(Covering, ModalScreen[Media | None]):
                     yield PackList(self._options)
                 yield StickerGrid(self._gallery, self._options, wide=self._gifs)
             yield Static("Loading...", markup=False, id="sticker-name")
-            yield Static("Esc cancel", markup=False, classes="finder-hints")
+            yield Hints("Esc cancel", markup=False, classes="finder-hints")
 
     @property
     def grid(self) -> StickerGrid:

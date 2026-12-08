@@ -17,6 +17,7 @@ from peyk.text import format as fmt
 from peyk.text.match import fold, ranked, score
 from peyk.ui.gallery import Gallery
 from peyk.ui.widgets.edit_box import EditBox
+from peyk.ui.widgets.hints import Hints
 from peyk.ui.widgets.results import Entry, ResultList
 from peyk.ui.widgets.strips import TextOptions
 
@@ -50,7 +51,7 @@ class Finder[T](ModalScreen[T | None]):
         with Vertical(classes="frame"), Vertical(classes="finder"):
             yield EditBox(self._options, id="query", placeholder="Type to search")
             yield ResultList(self._options, gallery=self._gallery)
-            yield Static(self.HINTS, markup=False, classes="finder-hints")
+            yield Hints(self.HINTS, markup=False, classes="finder-hints")
 
     def on_mount(self) -> None:
         self._set_title(self._title)
@@ -161,7 +162,7 @@ class ChatFinder(Finder[Chat]):
             yield EditBox(self._options, id="query", placeholder="Type to search")
             yield Static("", markup=False, id="finder-tabs")
             yield ResultList(self._options, gallery=self._gallery)
-            yield Static(self.HINTS, markup=False, classes="finder-hints")
+            yield Hints(self.HINTS, markup=False, classes="finder-hints")
 
     def on_mount(self) -> None:
         self._show_tabs()

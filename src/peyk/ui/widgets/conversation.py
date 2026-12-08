@@ -28,7 +28,14 @@ from peyk.text import format as fmt
 from peyk.text.bidi import VisualLine, layout
 from peyk.ui.gallery import NOTHING, Gallery
 from peyk.ui.widgets.sixels import SixelLayer, Spot
-from peyk.ui.widgets.strips import Row, TextOptions, backdrop, ink
+from peyk.ui.widgets.strips import (
+    SENDER_COLOURS,
+    Row,
+    TextOptions,
+    backdrop,
+    ink,
+    person_colour,
+)
 
 LINK = "peyk-link"  # meta of the characters of a link: where it starts in the text
 BUTTON = "peyk-button"  # meta: packed (row << 8) | col of an inline button
@@ -44,7 +51,6 @@ def unpack_button(packed: int) -> tuple[int, int]:
 GUTTER = 2
 SIDE = 10  # time and ticks on the right
 GROUP_GAP = timedelta(minutes=5)
-SENDER_COLOURS = 6
 MAX_PICTURE_COLS = 36
 MAX_PICTURE_ROWS = 12
 LOOK = 0.15  # seconds of stillness before pictures in view are fetched
@@ -109,7 +115,7 @@ class Conversation(Widget):
     Conversation > .msg--reply { color: $secondary; }
     Conversation > .msg--media { color: $accent; }
     Conversation > .msg--service { color: $text-muted; text-style: italic; }
-    Conversation > .msg--separator { color: $text-muted; }
+    Conversation > .msg--separator { color: $secondary; text-style: bold; }
     Conversation > .msg--unread { color: $warning; }
     Conversation > .msg--ticks { color: $success; }
     Conversation > .msg--reaction { color: $text-muted; }
@@ -414,7 +420,7 @@ class Conversation(Widget):
             lines.append(Strip.blank(width, self.rich_style))
         if header and (mine or self.chat.kind is not Kind.CHANNEL):
             name, cells = self._options.fit("You" if mine else message.sender, room)
-            style = "me" if mine else f"sender-{message.sender_id % SENDER_COLOURS}"
+            style = "me" if mine else person_colour(message.sender_id)
             row = start()
             if mine:
                 row.space(max(0, room - cells))
@@ -747,7 +753,14 @@ class Conversation(Widget):
             spots.append(Spot(key, x, y, encode))
         return spots
 
+    def on_mount(self) -> None:
+        # Lines keep the colours they were drawn in: a new theme draws them again.
+        self.app.theme_changed_signal.subscribe(self, lambda _theme: self._relayout())
+
     def on_resize(self, event: events.Resize) -> None:
+        self._relayout()
+
+    def _relayout(self) -> None:
         anchor = self._anchor() if self.lines_up else None
         self.rebuild()
         if anchor:

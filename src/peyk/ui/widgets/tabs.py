@@ -25,9 +25,9 @@ class TabBar(Widget):
     COMPONENT_CLASSES = {"tabbar--active", "tabbar--badge", "tabbar--key"}
     DEFAULT_CSS = """
     TabBar { height: 1; color: $text-muted; }
-    TabBar > .tabbar--active { color: $primary; text-style: bold; }
+    TabBar > .tabbar--active { color: $on-primary; background: $primary; text-style: bold; }
     TabBar > .tabbar--badge { color: $warning; }
-    TabBar > .tabbar--key { color: $text-muted; }
+    TabBar > .tabbar--key { color: $accent; }
     """
     MAX_TITLE = 18
 
@@ -82,13 +82,15 @@ class TabBar(Widget):
                 row.add(">", 1, ink(self, "tabbar--key"))
                 break
             start = row.used
-            is_active = self.tabs[i].id == self.active
-            style = ink(self, "tabbar--active")
-            row.add(key, len(key), ink(self, "tabbar--key"))
-            row.add(title, cells, style if is_active else None)
-            row.add(badge, len(badge), ink(self, "tabbar--badge"))
+            # A space on each side: the active tab is a block of the theme's colour.
+            if self.tabs[i].id == self.active:
+                filled = self.get_component_rich_style("tabbar--active")
+                row.add(f" {key}", len(key) + 1, filled).add(title, cells, filled)
+                row.add(f"{badge} ", len(badge) + 1, filled)
+            else:
+                row.space(1).add(key, len(key), ink(self, "tabbar--key")).add(title, cells)
+                row.add(badge, len(badge), ink(self, "tabbar--badge")).space(1)
             self._zones.append((start, row.used, self.tabs[i].id))
-            row.space(min(2, row.left))
         return row.strip()
 
     def on_click(self, event: events.Click) -> None:

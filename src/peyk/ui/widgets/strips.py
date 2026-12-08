@@ -10,6 +10,13 @@ from textual.widget import Widget
 from peyk.images import Backdrop
 from peyk.text.bidi import LamAlef, Mode, fit
 
+SENDER_COLOURS = 6  # $sender-0 to $sender-5
+
+
+def person_colour(person_id: int) -> str:
+    """A person's colour, the same in the chat list and in group chats: sender-0 to sender-5."""
+    return f"sender-{person_id % SENDER_COLOURS}"
+
 
 def ink(widget: Widget, name: str) -> Style:
     """A component's text style without its background.

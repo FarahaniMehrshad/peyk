@@ -1,0 +1,19 @@
+{
+  "name": "tokyo-night-day",
+  "dark": false,
+  "primary": "#2e7de9",
+  "secondary": "#7a43c1",
+  "accent": "#ac1d47",
+  "warning": "#705632",
+  "error": "#ac1d47",
+  "success": "#4f6933",
+  "foreground": "#3760bf",
+  "background": "#e1e2e7",
+  "surface": "#c4c8d9",
+  "panel": "#a8aecb",
+  "muted": "#777ea3",
+  "on_primary": "#e1e2e7",
+  "edge": "#2e7de9",
+  "bar": "#c4c8d9",
+  "senders": ["#4f6933", "#2058a3", "#705632", "#7a43c1", "#ac1d47"]
+}

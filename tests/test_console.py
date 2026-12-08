@@ -117,3 +117,17 @@ async def test_peyk_sets_the_tab_title(monkeypatch):
         assert titles == ["Peyk"]
         assert d.app._saved_title == "Windows PowerShell"
     assert titles[-1] == "Windows PowerShell"
+
+
+async def test_in_wezterm_the_tab_is_named_and_given_back(monkeypatch):
+    """There the console keeps its title to itself, and the tab showed python.exe."""
+    from driver import run
+    from peyk.ui.app import PeykApp
+
+    sent = []
+    monkeypatch.setenv("TERM_PROGRAM", "WezTerm")
+    monkeypatch.setattr(PeykApp, "_send", lambda app, data: sent.append(data))
+    monkeypatch.setattr(console, "set_title", lambda title: pytest.fail("console title"))
+    async with run():
+        assert sent == ["\x1b]2;Peyk\x1b\\"]
+    assert sent[-1] == "\x1b]2;wezterm\x1b\\"  # the tab shows what runs in it again

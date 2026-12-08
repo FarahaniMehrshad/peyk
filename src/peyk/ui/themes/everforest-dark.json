@@ -1,0 +1,19 @@
+{
+  "name": "everforest-dark",
+  "dark": true,
+  "primary": "#a7c080",
+  "secondary": "#d699b6",
+  "accent": "#e67e80",
+  "warning": "#dbbc7f",
+  "error": "#e67e80",
+  "success": "#a7c080",
+  "foreground": "#d3c6aa",
+  "background": "#2d353b",
+  "surface": "#3e464c",
+  "panel": "#4f585e",
+  "muted": "#859289",
+  "on_primary": "#2d353b",
+  "edge": "#a7c080",
+  "bar": "#3e464c",
+  "senders": ["#a7c080", "#7fbbb3", "#dbbc7f", "#d699b6", "#e67e80"]
+}

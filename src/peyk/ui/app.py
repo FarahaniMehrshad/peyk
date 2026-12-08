@@ -15,7 +15,7 @@ from peyk.backend.session import remove_session
 from peyk.config import Config
 from peyk.loop import use_lazy_tasks
 from peyk.paths import Paths
-from peyk.platform import console
+from peyk.platform import console, terminal
 from peyk.platform.graphics import Graphics
 from peyk.platform.notify import Notifier
 from peyk.platform.palette import Palette
@@ -60,6 +60,7 @@ class PeykApp(App[None]):
         self._backend = backend
         self._secrets: Secrets | None = None
         self._saved_title: str | None = None
+        self._titled = False  # WezTerm's tab, given back when Peyk ends
         self._install_themes(palette)
 
     def _install_themes(self, palette: Palette | None) -> None:
@@ -97,7 +98,11 @@ class PeykApp(App[None]):
         return variables
 
     def on_mount(self) -> None:
-        self._saved_title = console.set_title(self.TITLE or "Peyk")
+        if terminal.wezterm():
+            self._send(terminal.tab_title(self.TITLE or "Peyk"))
+            self._titled = True
+        else:
+            self._saved_title = console.set_title(self.TITLE or "Peyk")
         if self._config.theme not in self.available_themes:
             self.notify(f"Unknown theme '{self._config.theme}' in config.toml", markup=False)
         if self._fixed:
@@ -193,10 +198,19 @@ class PeykApp(App[None]):
         else:
             self.exit()
 
+    def _send(self, data: str) -> None:
+        """Straight to the terminal, in turn with what Textual writes."""
+        driver = self._driver
+        if driver is not None and not driver.is_headless:
+            driver.write(data)
+
     async def on_unmount(self) -> None:
         if self._saved_title is not None:
             console.set_title(self._saved_title)
             self._saved_title = None
+        if self._titled:
+            self._send(terminal.tab_title(None))
+            self._titled = False
         if self._notifier:
             self._notifier.close()
         await self._close_backend()

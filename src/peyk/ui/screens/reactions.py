@@ -21,6 +21,7 @@ from peyk.models import Message, ReactionChoice, ReactionMenu
 from peyk.text import format as fmt
 from peyk.ui.keymap import action_for, pressed
 from peyk.ui.widgets.bidi_label import BidiLabel
+from peyk.ui.widgets.hints import Hints
 from peyk.ui.widgets.strips import Row, TextOptions, ink
 
 CELL = 6  # digit, emoji, mark, gap
@@ -147,7 +148,7 @@ class ReactionPicker(ModalScreen[tuple[str, ...] | None]):
                             lam_alef=options.lam_alef, classes="quote first")  # fmt: skip
             yield ReactionGrid(options)
             yield Static("Loading...", markup=False, id="reaction-name")
-            yield Static("Esc: cancel", markup=False, classes="hints")
+            yield Hints("Esc: cancel", markup=False, classes="hints")
 
     def on_mount(self) -> None:
         self.query_one(".dialog").border_title = "React"

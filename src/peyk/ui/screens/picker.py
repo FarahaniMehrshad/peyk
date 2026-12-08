@@ -22,6 +22,7 @@ from peyk.text.match import ranked
 from peyk.text.sanitize import sanitize_line
 from peyk.ui.screens.finder import STEPS
 from peyk.ui.widgets.edit_box import EditBox
+from peyk.ui.widgets.hints import Hints
 from peyk.ui.widgets.results import Entry, ResultList
 from peyk.ui.widgets.strips import TextOptions
 
@@ -86,7 +87,7 @@ class FilePicker(ModalScreen[Attachment | None]):
         with Vertical(classes="frame"), Vertical(classes="finder"):
             yield EditBox(self._options, id="query", placeholder="Type to filter, or paste a path")
             yield ResultList(self._options)
-            yield Static("", markup=False, classes="finder-hints")
+            yield Hints("", markup=False, classes="finder-hints")
 
     @property
     def box(self) -> EditBox:

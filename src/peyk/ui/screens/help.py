@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
 from textual.containers import Vertical, VerticalScroll
+from textual.content import Content
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from peyk.keys import hints, pretty
 from peyk.ui.keymap import action_for, pressed
 from peyk.ui.screens.command import COMMANDS
+from peyk.ui.widgets.hints import Hints
 
 # (key or keys bound to an action, or fixed text) and what it does. An action name
 # in braces is replaced by the key it is bound to.
@@ -77,22 +78,23 @@ SECTIONS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
 )  # fmt: skip
 
 
-def help_text(keys: dict[str, str]) -> Text:
-    text = Text()
+TITLE, KEYS = "bold $primary", "bold $accent"  # in the theme's colours
+
+
+def help_text(keys: dict[str, str]) -> Content:
+    parts: list[str | tuple[str, str]] = []
     for title, rows in SECTIONS:
-        text.append(f"{title}\n", "bold")
+        parts.append((f"{title}\n", TITLE))
         for shown, meaning in rows:
             for action, key in keys.items():
                 shown = shown.replace("{" + action + "}", pretty(key) or "-")
-            text.append(f"  {shown:<24}", "cyan")
-            text.append(f" {meaning}\n")
-        text.append("\n")
-    text.append("Commands\n", "bold")
+            parts += (f"  {shown:<24}", KEYS), f" {meaning}\n"
+        parts.append("\n")
+    parts.append(("Commands\n", TITLE))
     for command in COMMANDS:
         names = ", ".join(f":{name}" for name in (command.name, *command.aliases))
-        text.append(f"  {names:<24}", "cyan")
-        text.append(f" {command.help}\n")
-    return text
+        parts += (f"  {names:<24}", KEYS), f" {command.help}\n"
+    return Content.assemble(*parts)
 
 
 class HelpScreen(ModalScreen[None]):
@@ -105,7 +107,7 @@ class HelpScreen(ModalScreen[None]):
             with VerticalScroll(id="help"):
                 yield Static(help_text(self._keys))
             scroll = hints(self._keys, ("down up", "scroll"))
-            yield Static(
+            yield Hints(
                 f"{scroll}  Esc close  Change keys in config.toml, under [keys]".strip(),
                 markup=False,
                 classes="finder-hints",

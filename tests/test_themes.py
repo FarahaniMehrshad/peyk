@@ -120,7 +120,8 @@ async def test_the_background_is_the_terminals_own(palette):
             for s in strip
             if s.style and s.style.bgcolor and not s.style.bgcolor.is_default
         }
-        assert len(painted) <= 2  # the chosen chat and the badges
+        # The chosen chat; badges and active tabs, dimmed on the quiet side and not.
+        assert len(painted) <= 3
         assert sum(
             s.cell_length
             for strip in strips[:-1]
@@ -130,7 +131,17 @@ async def test_the_background_is_the_terminals_own(palette):
 
 
 @pytest.mark.parametrize(
-    "name", ["terminal", "catppuccin-mocha", "dracula", "one-dark-pro", "nord", "solarized-light"]
+    "name",
+    [
+        "terminal",
+        "catppuccin-mocha",
+        "dracula",
+        "one-dark-pro",
+        "nord",
+        "solarized-light",
+        "catppuccin-latte",
+        "rose-pine",
+    ],
 )
 async def test_every_screen_works_in_every_theme(name):
     async with run(config=Config(theme=name), palette=VINTAGE) as d:
@@ -208,8 +219,29 @@ def test_bundled_themes_load():
     assert set(found) >= {
         "catppuccin-mocha", "dracula", "one-dark-pro", "nord", "gruvbox",
         "tokyo-night", "monokai", "solarized-dark", "solarized-light", "joey",
-        "cyberdream",
+        "cyberdream", *PALETTES,
     }
+
+
+# Palettes as Calinator has them, names and text made readable where they were not.
+PALETTES = (
+    "catppuccin-macchiato", "catppuccin-frappe", "catppuccin-latte", "tokyo-night-storm",
+    "tokyo-night-day", "rose-pine", "rose-pine-moon", "rose-pine-dawn", "gruvbox-light",
+    "kanagawa-wave", "everforest-dark", "ayu-mirage", "github-dark", "github-light",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("name", PALETTES)
+def test_palette_themes_can_be_read(name):
+    theme = load_themes()[name]
+    colour = {key: Color.parse(value).rgb for key, value in theme.variables.items()}
+    background = Color.parse(theme.background).rgb
+    assert contrast(Color.parse(theme.foreground).rgb, background) >= 4.5
+    senders = [colour[f"sender-{i}"] for i in range(5)]
+    assert len(set(senders)) == 5
+    assert all(contrast(sender, background) >= 4.5 for sender in senders)
+    assert contrast(colour["text-muted"], background) >= 3
+    assert contrast(colour["on-primary"], Color.parse(theme.primary).rgb) >= 3  # the chosen line
 
 
 def test_a_user_theme_overrides_a_bundled_one(tmp_path):
@@ -276,9 +308,28 @@ async def test_theme_picker_digit_shortcut():
         await d.press(":", *"theme", "enter")
         assert isinstance(d.app.screen, ThemePicker)
         names = sorted(d.app.available_themes)
-        await d.press(str(names.index("nord") + 1))
-        assert d.app.theme == "nord"
-        assert d.screen.query_one(StatusBar).notice == "Theme nord until Peyk ends."
+        await d.press(str(names.index("dracula") + 1))
+        assert d.app.theme == "dracula"
+        assert d.screen.query_one(StatusBar).notice == "Theme dracula until Peyk ends."
+
+
+async def test_the_theme_list_follows_the_choice():
+    """More themes than the list has rows: the chosen one stays in view."""
+    from peyk.ui.screens.theme_picker import ThemePicker
+
+    async with run(config=Config(theme="terminal"), palette=VINTAGE) as d:
+        await d.press(":", *"theme", "enter")
+        picker = d.app.screen
+        assert isinstance(picker, ThemePicker)
+        shown = picker.query_one("#theme-list")
+        assert len(picker._names) > shown.region.height
+        await d.press("G")
+        last = picker.query_one(f"#theme-{len(picker._names) - 1}")
+        assert shown.region.contains_region(last.region)
+        await d.press("g")
+        assert shown.region.contains_region(picker.query_one("#theme-0").region)
+        await d.press("enter")
+        assert d.app.theme == sorted(d.app.available_themes)[0]
 
 
 async def test_theme_without_config_path():
@@ -324,3 +375,25 @@ async def test_stickers_with_sixels_have_no_partial_cells_under_them():
         rows = d.screen.gallery.blocks(sticker.media, Box(12, 6), None)
         first = rows[0][0]
         assert first.style is None or first.style.bgcolor is None  # its corner
+
+
+async def test_switching_theme_draws_the_messages_again():
+    """They kept the old theme's colours until something else changed in the chat."""
+    from peyk.ui.widgets.conversation import Conversation
+
+    async with run(config=Config(theme="catppuccin-latte"), palette=VINTAGE) as d:
+        await d.open(sample.PHOTOS)
+        shown = d.app.screen.query_one(Conversation)
+
+        def backgrounds():
+            return {
+                segment.style.bgcolor.triplet.hex
+                for y in range(shown.size.height)
+                for segment in shown.render_line(y)
+                if segment.style and segment.style.bgcolor and segment.style.bgcolor.triplet
+            }
+
+        assert "#eff1f5" in backgrounds()
+        await d.press(":", *"theme rose-pine", "enter")
+        assert d.app.theme == "rose-pine"
+        assert "#eff1f5" not in backgrounds()
