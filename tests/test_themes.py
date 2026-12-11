@@ -130,6 +130,24 @@ async def test_the_background_is_the_terminals_own(palette):
         ) < 200  # fmt: skip
 
 
+@pytest.mark.parametrize("name", ["github-dark-terminal", "catppuccin-mocha", "terminal"])
+async def test_the_quiet_side_dims_all_its_text(name):
+    # The terminal's own colour cannot be dimmed, so no text on the quiet side may be in it.
+    async with run(config=Config(theme=name), palette=VINTAGE) as d:
+        await d.open(sample.BOT)
+        for quiet in (d.screen.chat_list, d.talk):
+            region = quiet.content_region
+            strips = d.app.screen._compositor.render_strips()
+            sharp = {
+                s.text.strip()
+                for strip in strips[region.y : region.bottom]
+                for s in strip.crop(region.x, region.right)
+                if s.text.strip() and s.style and s.style.color and s.style.color.is_default
+            }
+            assert not sharp, sharp
+            await d.press("h")
+
+
 @pytest.mark.parametrize(
     "name",
     [

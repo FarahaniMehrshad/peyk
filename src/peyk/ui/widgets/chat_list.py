@@ -39,7 +39,7 @@ def _preview_text(text: str) -> str:
 
 class ChatList(Widget):
     COMPONENT_CLASSES = {
-        "chatlist--selected", "chatlist--open", "chatlist--dim",
+        "chatlist--selected", "chatlist--open", "chatlist--dim", "chatlist--preview",
         "chatlist--badge", "chatlist--badge-muted", "chatlist--mention", "chatlist--doing",
         "chatlist--ticks", "chatlist--new",
         *(f"chatlist--sender-{i}" for i in range(SENDER_COLOURS)),
@@ -49,6 +49,7 @@ class ChatList(Widget):
     ChatList > .chatlist--selected { background: $surface; }
     ChatList > .chatlist--open { color: $primary; text-style: bold; }
     ChatList > .chatlist--dim { color: $text-muted; }
+    ChatList > .chatlist--preview { color: $text; }
     ChatList > .chatlist--badge { color: $on-primary; background: $primary; }
     ChatList > .chatlist--badge-muted { color: $text-muted; }
     ChatList > .chatlist--doing { color: $accent; }
@@ -186,7 +187,7 @@ class ChatList(Widget):
         else:
             preview = fmt.preview(chat.last, chat) if chat.last else ""
             text, cells = self._options.fit(_preview_text(preview), room)
-            row.add(text, cells, self._style("dim"))
+            row.add(text, cells, self._style("preview"))
         row.space(row.left - len(badge) - len(mention) - 1)
         row.add(mention, len(mention), self._style("mention"))
         muted = chat.muted(time.time())
