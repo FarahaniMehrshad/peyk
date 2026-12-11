@@ -18,7 +18,6 @@ from textual.geometry import Offset, Region
 from textual.message import Message as UiMessage
 from textual.strip import Strip
 from textual.timer import Timer
-from textual.widget import Widget
 
 from peyk.images import Backdrop, Box
 from peyk.models import Button, Chat, Kind, Media, Message, State
@@ -30,6 +29,7 @@ from peyk.ui.gallery import NOTHING, Gallery
 from peyk.ui.widgets.sixels import SixelLayer, Spot
 from peyk.ui.widgets.strips import (
     SENDER_COLOURS,
+    FadesEmoji,
     Row,
     TextOptions,
     backdrop,
@@ -95,7 +95,7 @@ class Place:
     indent: int = 0  # cells after the gutter; outgoing pictures sit on the right
 
 
-class Conversation(Widget):
+class Conversation(FadesEmoji):
     ALLOW_SELECT = False  # We draw our own lines, with offsets into the original text.
     COMPONENT_CLASSES = {
         "msg--selected", "msg--text-selection", "msg--bar", "msg--dim", "msg--me",

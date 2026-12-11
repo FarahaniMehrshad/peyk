@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from rich.cells import split_graphemes
 from rich.segment import Segment
 from rich.style import Style
 from textual.strip import Strip
@@ -32,6 +33,51 @@ def ink(widget: Widget, name: str) -> Style:
         underline=full.underline,
         strike=full.strike,
     )
+
+
+def _is_emoji(cluster: str, width: int) -> bool:
+    """Drawn from a colour font: emoji presentation, not CJK or block pixels."""
+    first = ord(cluster[0])
+    return "\ufe0f" in cluster or first >= 0x1F000 or (0x2300 <= first < 0x2C00 and width == 2)
+
+
+def _faint(style: Style | None) -> Style:
+    # No colour of its own, or Textual would turn the faint attribute into one.
+    faint = Style(bgcolor=style.bgcolor if style else None, dim=True)
+    return faint + Style.from_meta(style.meta) if style and style.meta else faint
+
+
+def fade_emoji(strip: Strip) -> Strip:
+    """Colour emoji ignore the text colour that opacity blends; the faint attribute dims them.
+
+    WezTerm dims them only when the emoji font is named in its font list.
+    """
+    if not any(segment.text and max(segment.text) >= "\u2300" for segment in strip):
+        return strip
+    pieces: list[Segment] = []
+    for segment in strip:
+        text, style = segment.text, segment.style
+        if segment.control or not text or max(text) < "\u2300":
+            pieces.append(segment)
+            continue
+        start = 0
+        for begin, end, width in split_graphemes(text)[0]:
+            if _is_emoji(text[begin:end], width):
+                if start < begin:
+                    pieces.append(Segment(text[start:begin], style))
+                pieces.append(Segment(text[begin:end], _faint(style)))
+                start = end
+        if start < len(text):
+            pieces.append(Segment(text[start:], style))
+    return Strip(pieces, strip.cell_length)
+
+
+class FadesEmoji(Widget):
+    """A widget whose emoji fade with it when its side of the screen sits back."""
+
+    def render_lines(self, crop) -> list[Strip]:
+        strips = super().render_lines(crop)
+        return [fade_emoji(strip) for strip in strips] if self.opacity < 1 else strips
 
 
 def backdrop(widget: Widget) -> Backdrop:

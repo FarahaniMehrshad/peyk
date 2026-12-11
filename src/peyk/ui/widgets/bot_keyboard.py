@@ -7,10 +7,10 @@ from textual.message import Message as UiMessage
 from textual.widgets import Static
 
 from peyk.models import Message
-from peyk.ui.widgets.strips import TextOptions
+from peyk.ui.widgets.strips import FadesEmoji, TextOptions
 
 
-class BotKeyboard(Static):
+class BotKeyboard(FadesEmoji, Static):
     DEFAULT_CSS = """
     BotKeyboard {
         display: none;

@@ -10,7 +10,6 @@ from textual import events
 from textual.geometry import Offset, Size
 from textual.message import Message
 from textual.strip import Strip
-from textual.widget import Widget
 
 from peyk.keys import MAP_LONGEST
 from peyk.models import Span
@@ -18,7 +17,7 @@ from peyk.text.bidi import VisualLine
 from peyk.text.editor import Editor
 from peyk.text.layout_keys import to_us_key
 from peyk.text.sanitize import sanitize, sanitize_line
-from peyk.ui.widgets.strips import Row, TextOptions, ink
+from peyk.ui.widgets.strips import FadesEmoji, Row, TextOptions, ink
 
 # Enter sends; Windows Terminal reports Ctrl+Enter as Ctrl+J.
 _NEWLINES = frozenset({"ctrl+j", "ctrl+enter", "shift+enter", "alt+enter", "newline"})
@@ -26,7 +25,7 @@ _NEWLINES = frozenset({"ctrl+j", "ctrl+enter", "shift+enter", "alt+enter", "newl
 MAP_SECONDS = 1.0
 
 
-class EditBox(Widget, can_focus=True):
+class EditBox(FadesEmoji, can_focus=True):
     COMPONENT_CLASSES = {"editbox--caret", "editbox--dim", "editbox--header"}
     DEFAULT_CSS = """
     EditBox { height: auto; }

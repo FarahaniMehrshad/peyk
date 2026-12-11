@@ -181,6 +181,15 @@ Checked in the nightly: the `g` picker, the `s` picker's Moving set (Lottie and 
 and a sticker in Photo Club all play. Moving the selection in a picker writes only the two cells
 again.
 
+## Fading emoji on the quiet side
+
+`spikes/emoji_dim.py` prints emoji after a dim text colour, the faint attribute (`SGR 2`), U+FE0E
+and conceal. Colour emoji ignore the text colour and U+FE0E everywhere. Faint dims them by about a
+quarter, but only when the emoji font is named in `config.font`, and in each `font_rules` entry
+for `intensity = 'Half'`. Through WezTerm's own fallback, which is where emoji come from when no
+emoji font is named, they stay bright. Peyk draws emoji on the quiet side faint and without a
+colour of their own (Textual would turn faint plus a colour into a blended colour).
+
 ## Decision
 
 - Picture protocol in WezTerm: iTerm2 (`[images] mode = "auto"` picks it).
