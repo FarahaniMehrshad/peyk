@@ -5,14 +5,13 @@ from __future__ import annotations
 from textual import events
 from textual.message import Message as UiMessage
 from textual.strip import Strip
-from textual.widget import Widget
 
 from peyk.models import Message
 from peyk.text import format as fmt
-from peyk.ui.widgets.strips import Row, TextOptions, ink
+from peyk.ui.widgets.strips import FadesEmoji, Row, TextOptions, ink
 
 
-class PinBar(Widget):
+class PinBar(FadesEmoji):
     COMPONENT_CLASSES = {"pinbar--label", "pinbar--text"}
     DEFAULT_CSS = """
     PinBar { height: 1; padding: 0 1; display: none; }

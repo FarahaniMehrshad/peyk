@@ -9,12 +9,11 @@ from rich.style import Style
 from textual import events
 from textual.message import Message
 from textual.strip import Strip
-from textual.widget import Widget
 
 from peyk.images import Backdrop
 from peyk.ui.gallery import AVATAR_BOX, AVATAR_ROW, AVATAR_TOP, Gallery
 from peyk.ui.widgets.sixels import SixelLayer, Spot
-from peyk.ui.widgets.strips import Row, TextOptions, backdrop, ink
+from peyk.ui.widgets.strips import FadesEmoji, Row, TextOptions, backdrop, ink
 
 AVATAR_GAP = 1  # space after the thumb before the title
 AVATAR_PAD = 1  # space after the selection bar before the thumb
@@ -30,7 +29,7 @@ class Entry:
     peer_id: int = 0  # for a profile picture; 0 means none
 
 
-class ResultList(Widget):
+class ResultList(FadesEmoji):
     COMPONENT_CLASSES = {
         "results--selected", "results--bar", "results--title", "results--who", "results--dim",
     }  # fmt: skip

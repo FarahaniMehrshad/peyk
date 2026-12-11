@@ -10,11 +10,10 @@ from rich.style import Style
 from textual import events
 from textual.message import Message
 from textual.strip import Strip
-from textual.widget import Widget
 
 from peyk.models import Chat, Kind
 from peyk.text import format as fmt
-from peyk.ui.widgets.strips import SENDER_COLOURS, Row, TextOptions, ink, person_colour
+from peyk.ui.widgets.strips import SENDER_COLOURS, FadesEmoji, Row, TextOptions, ink, person_colour
 
 ROWS = 2
 
@@ -37,9 +36,9 @@ def _preview_text(text: str) -> str:
     return "".join(parts)
 
 
-class ChatList(Widget):
+class ChatList(FadesEmoji):
     COMPONENT_CLASSES = {
-        "chatlist--selected", "chatlist--open", "chatlist--dim",
+        "chatlist--selected", "chatlist--open", "chatlist--dim", "chatlist--preview",
         "chatlist--badge", "chatlist--badge-muted", "chatlist--mention", "chatlist--doing",
         "chatlist--ticks", "chatlist--new",
         *(f"chatlist--sender-{i}" for i in range(SENDER_COLOURS)),
@@ -49,6 +48,7 @@ class ChatList(Widget):
     ChatList > .chatlist--selected { background: $surface; }
     ChatList > .chatlist--open { color: $primary; text-style: bold; }
     ChatList > .chatlist--dim { color: $text-muted; }
+    ChatList > .chatlist--preview { color: $text; }
     ChatList > .chatlist--badge { color: $on-primary; background: $primary; }
     ChatList > .chatlist--badge-muted { color: $text-muted; }
     ChatList > .chatlist--doing { color: $accent; }
@@ -186,7 +186,7 @@ class ChatList(Widget):
         else:
             preview = fmt.preview(chat.last, chat) if chat.last else ""
             text, cells = self._options.fit(_preview_text(preview), room)
-            row.add(text, cells, self._style("dim"))
+            row.add(text, cells, self._style("preview"))
         row.space(row.left - len(badge) - len(mention) - 1)
         row.add(mention, len(mention), self._style("mention"))
         muted = chat.muted(time.time())

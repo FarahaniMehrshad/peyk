@@ -7,10 +7,9 @@ from dataclasses import dataclass
 from textual import events
 from textual.message import Message
 from textual.strip import Strip
-from textual.widget import Widget
 
 from peyk.text import format as fmt
-from peyk.ui.widgets.strips import Row, TextOptions, ink
+from peyk.ui.widgets.strips import FadesEmoji, Row, TextOptions, ink
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,7 +20,7 @@ class Tab:
     badge: int = 0
 
 
-class TabBar(Widget):
+class TabBar(FadesEmoji):
     COMPONENT_CLASSES = {"tabbar--active", "tabbar--badge", "tabbar--key"}
     DEFAULT_CSS = """
     TabBar { height: 1; color: $text-muted; }

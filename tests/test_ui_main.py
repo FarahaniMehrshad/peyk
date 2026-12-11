@@ -218,6 +218,12 @@ async def test_focus_and_fullscreen():
         assert d.screen.in_chat
 
 
+async def test_previews_are_as_plain_as_the_messages():
+    async with run() as d:
+        chats = d.screen.chat_list
+        assert chats.get_component_rich_style("chatlist--preview").color == chats.rich_style.color
+
+
 async def test_the_quiet_side_is_dimmed():
     async with run() as d:
         sidebar, conversation = d.screen.query_one("#sidebar"), d.screen.query_one("#conversation")

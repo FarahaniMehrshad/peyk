@@ -130,6 +130,47 @@ async def test_the_background_is_the_terminals_own(palette):
         ) < 200  # fmt: skip
 
 
+@pytest.mark.parametrize("name", ["github-dark-terminal", "catppuccin-mocha", "terminal"])
+async def test_the_quiet_side_dims_all_its_text(name):
+    # The terminal's own colour cannot be dimmed, so no text on the quiet side may be in it.
+    async with run(config=Config(theme=name), palette=VINTAGE) as d:
+        await d.open(sample.BOT)
+        for quiet in (d.screen.chat_list, d.talk):
+            region = quiet.content_region
+            strips = d.app.screen._compositor.render_strips()
+            sharp = {
+                s.text.strip()
+                for strip in strips[region.y : region.bottom]
+                for s in strip.crop(region.x, region.right)
+                if s.text.strip() and s.style and s.style.color and s.style.color.is_default
+            }
+            assert not sharp, sharp
+            await d.press("h")
+
+
+@pytest.mark.parametrize("name", ["github-dark-terminal", "catppuccin-mocha"])
+async def test_emoji_fade_with_the_quiet_side(name):
+    # Colour emoji ignore the text colour; the faint attribute is what dims them.
+    def emoji(widget):
+        region = widget.content_region
+        strips = d.app.screen._compositor.render_strips()
+        return {
+            mark: s.text == mark and bool(s.style and s.style.dim and s.style.color is None)
+            for strip in strips[region.y : region.bottom]
+            for s in strip.crop(region.x, region.right)
+            for mark in ("\U0001f64f", "\u2600\ufe0f")
+            if mark in s.text
+        }
+
+    async with run(config=Config(theme=name), palette=VINTAGE) as d:
+        await d.open(sample.BOT)
+        assert emoji(d.screen.chat_list) == {"\U0001f64f": True, "\u2600\ufe0f": True}
+        assert emoji(d.talk) == {"\u2600\ufe0f": False}
+        await d.press("h")
+        assert emoji(d.screen.chat_list) == {"\U0001f64f": False, "\u2600\ufe0f": False}
+        assert emoji(d.talk) == {"\u2600\ufe0f": True}
+
+
 @pytest.mark.parametrize(
     "name",
     [

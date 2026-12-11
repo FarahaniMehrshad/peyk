@@ -95,6 +95,12 @@ StickerPicker:ansi, RecordScreen:ansi, ThemePicker:ansi, ButtonPicker:ansi, Medi
     border: round $panel;
 }
 
+/* Over the terminal's background, text would otherwise be in the terminal's own colour, which
+   cannot be dimmed. */
+.panel:ansi {
+    color: $text;
+}
+
 .panel.active {
     border: round $edge;
 }

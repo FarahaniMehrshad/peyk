@@ -1,6 +1,6 @@
 import pytest
 
-from peyk.text.sanitize import sanitize, sanitize_line
+from peyk.text.sanitize import sanitize, sanitize_line, sanitize_map
 
 
 @pytest.mark.parametrize(
@@ -21,3 +21,10 @@ def test_newlines_tabs_and_surrogates():
 
 def test_single_line():
     assert sanitize_line(" a\nb\x1b ") == "a b"
+
+
+def test_styled_letters_and_digits_become_plain():
+    assert sanitize("\U0001d7de\U0001d7d9 \U0001d400\U0001d5ba\U0001d6c2") == "61 Aaα"
+    clean, where = sanitize_map("x\U0001d7de\U0001d401y")
+    assert clean == "x6By"
+    assert where == [0, 1, 2, 3, 4]

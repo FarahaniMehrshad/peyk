@@ -72,6 +72,7 @@ def terminal_theme(palette: Palette | None) -> Theme:
             line="ansi_bright_black",
             raised="#333333",
             on_primary="ansi_black",
+            text="ansi_default",
             edge="ansi_cyan",
             senders=("ansi_green", "ansi_cyan", "ansi_yellow", "ansi_magenta", "ansi_bright_blue"),
             dark=True,
@@ -96,6 +97,8 @@ def terminal_theme(palette: Palette | None) -> Theme:
         line=_hex(mix(base, text, 0.4)),
         raised=_hex(mix(base, text, 0.18)),
         on_primary=_hex(base if contrast(base, primary) > 4 else text),
+        # The terminal's own colour, given as itself so that the quiet side can dim it.
+        text=_hex(text),
         edge=_hex(readable(palette.colours[CYAN], base, 3)),
         # Not the bright ones: a name is not a warning.
         senders=tuple(_hex(readable(palette.colours[number], base)) for number in SENDERS),
@@ -167,6 +170,10 @@ def theme_from_json(data: dict[str, Any]) -> Theme:
         variables.update(_SEE_THROUGH)
         # Textual's own widgets need these in a theme of terminal colours.
         variables.update({"ansi-background": "ansi_default", "ansi-foreground": "ansi_default"})
+        # Textual would draw text in the terminal's own colour, which cannot be dimmed: the quiet
+        # side would keep it sharp. The theme's foreground dims.
+        if "foreground" in kwargs:
+            variables.setdefault("text", kwargs["foreground"])
         # In one, Textual makes the surface and panel see-through too: given again, they stay.
         for key in ("surface", "panel"):
             if key in kwargs:
@@ -210,6 +217,7 @@ def _terminal(
     line: str,
     raised: str,
     on_primary: str,
+    text: str,
     edge: str,
     senders: tuple[str, ...],
     dark: bool,
@@ -235,7 +243,8 @@ def _terminal(
             "bar": raised,
             "on-primary": on_primary,
             "edge": edge,
-            "sender-5": "ansi_default",
+            "text": text,
+            "sender-5": text,
             **{f"sender-{i}": colour for i, colour in enumerate(senders)},
             "border": primary,
             "border-blurred": line,
