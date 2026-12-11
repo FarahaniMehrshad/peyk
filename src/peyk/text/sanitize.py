@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from unicodedata import category
+from unicodedata import category, normalize
+
+# Mathematical Alphanumeric Symbols: styled letters and digits (𝐀, 𝘢, 𝟞) that names written
+# in "fancy fonts" use. Few terminal fonts have them, so WezTerm draws placeholders and warns.
+MATH_ALPHANUMERICS = range(0x1D400, 0x1D800)
 
 
 def sanitize_map(text: str) -> tuple[str, list[int]]:
@@ -20,6 +24,8 @@ def sanitize_map(text: str) -> tuple[str, list[int]]:
             char = "\n"
         elif char != "\n" and category(char) in ("Cc", "Cs"):
             char = ""
+        elif ord(char) in MATH_ALPHANUMERICS:
+            char = normalize("NFKC", char)  # always one plain character, so offsets hold
         out.append(char)
         length += len(char)
     where.append(length)
@@ -31,6 +37,7 @@ def sanitize(text: str) -> str:
 
     Format characters such as ZWNJ and ZWJ are kept: Persian and emoji need them.
     Bidi controls are consumed by the layout engine rather than the terminal.
+    Styled mathematical letters and digits become plain ones: `𝟞` reads `6`.
     """
     return sanitize_map(text)[0]
 
