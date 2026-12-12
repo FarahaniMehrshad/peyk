@@ -6,6 +6,7 @@ import asyncio
 import io
 import logging
 import mimetypes
+import platform
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
 from contextlib import contextmanager
@@ -204,7 +205,7 @@ def make_client(path: Path, api_id: int, api_hash: str, proxy: Proxy | None) -> 
         timeout=10,
         flood_sleep_threshold=0,  # tell the user instead of silently waiting
         device_model="Peyk",
-        system_version="Windows",
+        system_version=platform.system(),
         app_version=__version__,
         base_logger=logging.getLogger("telethon"),
         **options,
@@ -1453,8 +1454,7 @@ def translate(error: Exception) -> BackendError:
         case SessionUnreadable():
             return BackendError(
                 kind.SESSION,
-                "The saved login cannot be read. It may belong to another Windows "
-                "account, or the file is damaged.",
+                "The saved login cannot be read with this profile, or the file is damaged.",
             )
         case errors.FloodWaitError():
             return BackendError(

@@ -108,7 +108,8 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
         self._audio: Audio = audio or SoundDevice()  # touches no device until asked
         self._decoded: OrderedDict[tuple[int, int], tuple[np.ndarray, int]] = OrderedDict()
         lam_alef = terminal.lam_alef(config.lam_alef)
-        self._options = TextOptions(config.rtl, lam_alef, config.maps)  # type: ignore[arg-type]
+        mode = terminal.rtl_mode(config.rtl)
+        self._options = TextOptions(mode, lam_alef, config.maps)  # type: ignore[arg-type]
         self._formatting = config.formatting
         self._keys = config.keys
         self._me: User | None = None

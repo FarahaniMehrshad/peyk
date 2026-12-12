@@ -18,7 +18,8 @@ def home(tmp_path, monkeypatch):
                  "all_proxy"):  # fmt: skip
         monkeypatch.delenv(name, raising=False)
     # The same results in whichever terminal the tests run, and WezTerm is never asked.
-    for name in ("TERM_PROGRAM", "WEZTERM_PANE", "WEZTERM_EXECUTABLE_DIR", "WT_SESSION"):
+    for name in ("TERM_PROGRAM", "WEZTERM_PANE", "WEZTERM_EXECUTABLE_DIR", "WT_SESSION",
+                 "VTE_VERSION"):  # fmt: skip
         monkeypatch.delenv(name, raising=False)
     return Paths.default()
 
@@ -62,7 +63,15 @@ def launched(monkeypatch):
     """What would have been opened; nothing ever is."""
     things: list[str] = []
     monkeypatch.setattr(opener, "os", SimpleNamespace(startfile=things.append))
-    monkeypatch.setattr(opener, "subprocess", SimpleNamespace(Popen=things.append))
+    monkeypatch.setattr(
+        opener, "subprocess",
+        SimpleNamespace(
+            Popen=lambda command, **_: things.append(
+                command if isinstance(command, str) else command[1]
+            ),
+            DEVNULL=-3,
+        ),
+    )
     return things
 
 

@@ -1,6 +1,6 @@
 # Peyk
 
-A Telegram client for the Windows terminal, used from the keyboard like vim. No WSL, no compiler.
+A Telegram client for Windows and Ubuntu terminals, used from the keyboard like vim.
 
 Chats and folders, tabs, replies, edits, formatting, reactions, search, files and pictures (shown in
 the terminal), stickers and GIFs, voice messages, forwarding, pinned messages, notifications, and
@@ -11,6 +11,8 @@ Persian, Arabic and Hebrew text. One account; no secret chats or calls.
 *The made-up chats of `peyk --demo`, in Windows Terminal.*
 
 ## Install
+
+### Windows
 
 You need Windows 10 or 11 and a terminal: [WezTerm](https://wezterm.org) shows pictures sharpest,
 in all their colours, and flags as flags; [Windows Terminal](https://aka.ms/terminal) works too
@@ -37,18 +39,41 @@ night.
 
    If `peyk` is then not found, run `uv tool update-shell` and open a new terminal again.
 
-3. Get API keys. Telegram wants every app to have its own: sign in at <https://my.telegram.org>,
-   open "API development tools", and create an app (any name and short name will do). Keep the
-   page open: you need its `api_id` and `api_hash`.
+### Ubuntu 24.04 LTS
 
-4. Run `peyk`. It asks for the two keys (and a proxy, if you need one), then your phone number,
-   the login code Telegram sends you, and your password if you set one.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/). It supplies the project's
+Python 3.13 without replacing Ubuntu's system Python. In a desktop session, install the helpers
+for opening files and links, voice messages and the clipboard:
+
+```bash
+sudo apt install xdg-utils libportaudio2 libsndfile1 wl-clipboard xclip
+```
+
+From the project checkout, try the offline demo, then run normally to sign in:
+
+```bash
+uv sync --locked
+uv run --locked peyk --demo
+uv run --locked peyk
+```
+
+To install `peyk` as a command you can run from any directory, use `uv tool install .` from the
+checkout. Remove it with `uv tool uninstall peyk`. GNOME Terminal falls back to coloured blocks
+for pictures without Sixel support. Paste text with `Ctrl+Shift+V` in GNOME Terminal and paste a
+desktop clipboard PNG with `Ctrl+V` in Peyk's compose box.
+
+### Sign in
+
+1. Sign in at <https://my.telegram.org>, open "API development tools", and create an app.
+   Keep the page open for its `api_id` and `api_hash`.
+2. Run Peyk normally. Enter the two keys and an optional proxy, then your phone number, the login
+   code Telegram sends you, and your password if you set one.
 
 The first start after installing takes a few seconds longer. To look around without an account,
 run `peyk --demo`: everything works on made-up chats, and nothing is sent anywhere.
 
-Update with `uv tool upgrade peyk`. Remove it with `uv tool uninstall peyk`; your settings and login
-stay (see [Where things are](#where-things-are)), so log out first (`L`) if you want them gone.
+If you installed from Git, update with `uv tool upgrade peyk`. Uninstalling leaves your settings
+and login (see [Where things are](#where-things-are)). Log out first (`L`) to revoke the session.
 
 ## First steps
 
@@ -87,7 +112,9 @@ command bar, where typing shows what there is.
 | `:` `F1` | command bar, all keys |
 | `L` `q` | log out, quit |
 
-They work on any keyboard layout: Peyk looks at the physical key.
+On Windows, Peyk looks at the physical key. On Ubuntu, shortcuts use the characters sent by the
+terminal. Use a Latin keyboard layout for the default letter shortcuts, and switch layouts when
+writing.
 
 Change them in `config.toml`, as printed on a US keyboard:
 
@@ -160,14 +187,15 @@ unread.
 
 ## Notifications
 
-New messages are announced by Windows, one notification per chat, except in muted chats and in the
-chat you are looking at. A click opens the chat. They disappear when you read the chat anywhere,
-when the message is deleted, and when Peyk ends. Under `[notifications]`, `show_content = false`
+New messages are announced by the desktop, one notification per chat, except in muted chats and
+in the chat you are looking at. They disappear when you read the chat anywhere, when the message
+is deleted, and when Peyk ends. Under `[notifications]`, `show_content = false`
 hides what was written and `enabled = false` turns them off. `:notifications off` and
 `:notifications on` turn them off and on at once, and save that in `config.toml`; only that line
 changes. Windows only shows them from senders it knows, so Peyk registers its name for your account
 (`HKCU\Software\Classes\AppUserModelId\Peyk.Telegram`); logging out or `:notifications off` removes
-that.
+that. A click opens the chat. On Ubuntu this uses the session's desktop notification service
+when it supports actions. The desktop controls whether the terminal comes to the front.
 
 ## Searching
 
@@ -177,10 +205,11 @@ that.
 ## Files, stickers and GIFs
 
 `o` downloads a file and opens it (`o` again stops the download), or opens a link; clicking a link
-opens it too. Files go to `Downloads\Peyk` (`:downloads` shows it), are never replaced, and are
-marked as coming from the web. Only types that show something are opened; programs, scripts and the
-like are shown in their folder. A link whose text hides where it goes is shown first, and only
-`http` and `https` are opened.
+opens it too. Files go to the `Peyk` folder in your system's Downloads directory (`:downloads`
+shows it) and existing files keep their names and contents. Windows marks new downloads as coming
+from the web. Peyk opens supported file types with the desktop's default applications and shows
+programs and scripts in their containing folder. A link whose text hides where it goes is shown
+first, and only `http` and `https` are opened.
 
 `m` opens shared media for the chat: photos and videos as a grid, voice messages, music and files as
 a list. `Tab` switches the kind, `Enter` goes to the message, `o` opens or plays it, and `p` shows a
@@ -205,7 +234,7 @@ another chat, stops it. It is kept in memory, not saved.
 `v` records from your default microphone until `Enter` (or `v`) sends it or `Esc` throws it away.
 While it records, a window shows `●`, the time and how loud it hears you, and nothing else can be
 done. It stops by itself at 10 minutes. The sound is never written to disk. If only silence comes,
-Windows may be keeping the microphone from desktop apps: Settings > Privacy & security > Microphone.
+check Settings > Sound > Input on Ubuntu, or Settings > Privacy & security > Microphone on Windows.
 
 ## Pictures
 
@@ -245,9 +274,11 @@ terminal's own background.
 
 ![A chat in Persian, with a reply, a photo shown in the terminal and a link](docs/persian.png)
 
-Terminals join letters but do not order them, so Peyk does. In WezTerm, leave its own
-`bidi_enabled` off (the default): it would reorder whole screen rows, across Peyk's panes. WezTerm
-draws lam-alef as one letter; in Windows Terminal Peyk stretches it (`lam_alef` under `[text]`).
+Peyk orders right-to-left text inside each pane. In GNOME Terminal, the default `rtl = "auto"`
+also lets Peyk join letters so that the terminal does not reorder the entire row. In WezTerm,
+leave its own `bidi_enabled` off (the default): it would reorder whole screen rows across Peyk's
+panes. WezTerm draws lam-alef as one letter. In Windows Terminal Peyk stretches it
+(`lam_alef` under `[text]`).
 
 Use a monospaced terminal font that has the letters: Cascadia Mono 2111 or later does; many Nerd
 Fonts do not. A proportional font such as Segoe UI or Vazir leaves gaps between the letters.
@@ -275,27 +306,29 @@ Windows Terminal brings its own, newer Cascadia Mono. The profile's settings tak
 
 ## Where things are
 
-| What | Where |
-|---|---|
-| Settings | `%APPDATA%\peyk\config.toml` |
-| Colour themes (your own) | `%APPDATA%\peyk\themes\` |
-| API keys and proxy, encrypted | `%LOCALAPPDATA%\peyk\secrets.bin` |
-| Login, key encrypted | `%LOCALAPPDATA%\peyk\account.session` |
-| Log, redacted | `%LOCALAPPDATA%\peyk\peyk.log` |
+| What | Windows | Ubuntu (default XDG paths) |
+|---|---|---|
+| Settings | `%APPDATA%\peyk\config.toml` | `~/.config/peyk/config.toml` |
+| Colour themes (your own) | `%APPDATA%\peyk\themes\` | `~/.config/peyk/themes/` |
+| API keys and proxy, encrypted | `%LOCALAPPDATA%\peyk\secrets.bin` | `~/.local/share/peyk/secrets.bin` |
+| Login, key encrypted | `%LOCALAPPDATA%\peyk\account.session` | `~/.local/share/peyk/account.session` |
+| Log, redacted | `%LOCALAPPDATA%\peyk\peyk.log` | `~/.local/share/peyk/peyk.log` |
 
-Encryption is Windows DPAPI: the files are useless to another Windows account or computer, but
-not to other programs running as you. Names, usernames and phone numbers of your contacts are not
-stored. Logging out revokes the session and deletes the login and the API keys.
+Windows uses DPAPI, which ties encrypted files to your Windows account. Ubuntu encrypts the data
+with a local `storage.key` readable only by its owner. A copy of the complete Ubuntu data directory
+includes the key and can decrypt the data. Names, usernames and phone numbers of your contacts are
+not stored. Logging out revokes the session and deletes the login and the API keys.
 
 ## Proxy
 
 Enter one on the setup screen (`Ctrl+S` while signing in): `socks5://`, `http://`,
-`tg://proxy?...`, `tg://socks?...`, a `t.me` proxy link, or `system` for the Windows proxy.
+`tg://proxy?...`, `tg://socks?...`, a `t.me` proxy link, or `system` for the Windows proxy or
+Ubuntu's proxy environment variables.
 FakeTLS MTProxies (secret starting with `ee`) are not supported yet.
 
 ## Develop
 
-```powershell
+```sh
 git clone https://github.com/FarahaniMehrshad/peyk
 cd peyk
 uv run peyk                # the same settings and login as the installed one

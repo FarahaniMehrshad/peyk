@@ -130,7 +130,7 @@ class Extras(_Base):
         if button.kind == "copy":
             text = button.data or button.text
             copied = clipboard.copy(text)
-            self._flash("Copied." if copied else "The clipboard is in use by another program.")
+            self._flash("Copied." if copied else clipboard.COPY_FAILED)
             return
         if button.kind != "callback":
             self._flash("That kind of button is not supported yet.")
@@ -373,7 +373,7 @@ class Extras(_Base):
             self._alerts = None
             if self._notifier:
                 self._notifier.on_click = None
-                self._notifier.clear(for_good=True)  # and Windows forgets Peyk's name
+                self._notifier.clear(for_good=True)
         state = "on" if on else "off"
         if self._config_path is None:
             self._flash(f"Notifications {state} until Peyk ends.")
@@ -469,7 +469,7 @@ class Extras(_Base):
         self._flash(f"{done}, also next time.")
 
     def _notice_clicked_somewhere(self, chat_id: int) -> None:
-        """From a thread of Windows."""
+        """Deliver desktop notification clicks to the UI."""
         self.post_message(NoticeClicked(chat_id))
 
     @on(NoticeClicked)

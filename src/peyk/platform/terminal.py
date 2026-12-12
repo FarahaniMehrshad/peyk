@@ -23,6 +23,17 @@ def wezterm() -> bool:
     return os.environ.get("TERM_PROGRAM") == "WezTerm"
 
 
+def vte() -> bool:
+    term = os.environ.get("TERM", "")
+    return bool(os.environ.get("VTE_VERSION")) and not term.startswith(("screen", "tmux"))
+
+
+def rtl_mode(setting: str) -> str:
+    if setting != "auto":
+        return setting
+    return "shape" if vte() else "reorder"
+
+
 WEZTERM_TITLE = "wezterm"  # WezTerm's own: while a pane has it, the tab shows the program's name
 
 

@@ -14,6 +14,7 @@ import rich.cells
 from PIL import Image
 
 from peyk import files, images
+from peyk.__main__ import _run_app
 from peyk.backend import sample_files
 from peyk.backend.base import BackendError, ErrorKind
 from peyk.files import Sink, Source, can_open, existing, finish, safe_name
@@ -100,8 +101,21 @@ def test_finished_downloads_never_replace_anything(tmp_path):
 
 def test_downloads_are_marked_as_from_the_web(tmp_path):
     path = saved(tmp_path)
-    assert "ZoneId=3" in Path(f"{path}:Zone.Identifier").read_text()
+    zone = Path(f"{path}:Zone.Identifier")
+    if sys.platform == "win32":
+        assert "ZoneId=3" in zone.read_text()
+    else:
+        assert not zone.exists()
     assert path.read_bytes() == b"hello"
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux filename byte limit")
+def test_long_unicode_downloads_fit_with_collision_suffix(tmp_path):
+    name = safe_name("📎" * 100 + ".txt")
+    before = saved(tmp_path, name)
+    after = saved(tmp_path, name, b"another file")
+    assert after.name.endswith(" (2).txt")
+    assert before.read_bytes() == b"hello" and after.read_bytes() == b"another file"
 
 
 def test_a_file_already_there_is_found(tmp_path):
@@ -131,12 +145,18 @@ def test_opening(launched, tmp_path):
     opener.open_link("https://example.com/?a=1&b=2")
     opener.show(tmp_path)
     opener.show(tmp_path / "a b.exe")
-    assert launched == [
-        "a.jpg",
-        "https://example.com/?a=1&b=2",
-        f'explorer.exe "{tmp_path}"',
-        f'explorer.exe /select,"{tmp_path / "a b.exe"}"',
-    ]
+    if sys.platform == "win32":
+        assert launched == [
+            "a.jpg",
+            "https://example.com/?a=1&b=2",
+            f'explorer.exe "{tmp_path}"',
+            f'explorer.exe /select,"{tmp_path / "a b.exe"}"',
+        ]
+    else:
+        assert launched == [
+            str(Path("a.jpg").absolute()), "https://example.com/?a=1&b=2",
+            str(tmp_path), str(tmp_path),
+        ]  # fmt: skip
 
 
 def test_programs_and_odd_links_are_refused(launched):
@@ -148,6 +168,19 @@ def test_programs_and_odd_links_are_refused(launched):
         with pytest.raises(CannotOpen):
             opener.open_link(url)
     assert launched == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="VTE terminal mode")
+def test_vte_shapes_text_and_restores_terminal_mode(monkeypatch, capsys):
+    monkeypatch.setenv("VTE_VERSION", "7600")
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    assert terminal.rtl_mode("auto") == "shape"
+    _run_app(SimpleNamespace(run=lambda: print("app", end="")), "auto")
+    assert capsys.readouterr().out == "\x1b[8lapp\x1b[8h"
+
+    _run_app(SimpleNamespace(run=lambda: print("app", end="")), "terminal")
+    assert capsys.readouterr().out == "app"
 
 
 # -- pictures

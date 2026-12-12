@@ -1,5 +1,7 @@
 """Voice messages: the format, and the device code against a stand-in for sounddevice."""
 
+import sys
+
 import numpy as np
 import pytest
 
@@ -211,11 +213,17 @@ def test_recording_thrown_away(sd):
     assert sd.streams[0].closed and len(recording.finish()) == 0
 
 
-@pytest.mark.parametrize(("trouble", "said"), [
-    ("absent", "No microphone"),
-    ("Invalid device", "No microphone"),
-    ("Unanticipated host error", "Privacy & security"),
-])  # fmt: skip
+@pytest.mark.parametrize(
+    ("trouble", "said"),
+    [
+        ("absent", "No microphone"),
+        ("Invalid device", "No microphone"),
+        (
+            "Unanticipated host error",
+            "Privacy & security" if sys.platform == "win32" else "No microphone",
+        ),
+    ],
+)
 def test_no_microphone(sd, trouble, said):
     sd.present = trouble != "absent"
     sd.fail_start = "" if trouble == "absent" else trouble

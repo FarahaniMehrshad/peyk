@@ -2,6 +2,7 @@
 
 import io
 import os
+import sys
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -321,7 +322,8 @@ async def test_programs_are_shown_not_run(downloads, launched):
         await pick(d, by_media(d, SETUP))
         await d.press("o")
         path = downloads / "setup.exe"
-        assert launched == [f'explorer.exe /select,"{path}"']
+        expected = f'explorer.exe /select,"{path}"' if sys.platform == "win32" else str(path.parent)
+        assert launched == [expected]
         assert "not run" in notice(d)
 
 
@@ -401,7 +403,8 @@ async def test_quitting_during_a_download_asks():
 async def test_downloads_command(downloads, launched):
     async with run() as d:
         await d.press(":", *"downloads", "enter")
-        assert launched == [f'explorer.exe "{downloads}"']
+        expected = f'explorer.exe "{downloads}"' if sys.platform == "win32" else str(downloads)
+        assert launched == [expected]
 
 
 # -- links

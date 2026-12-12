@@ -555,7 +555,7 @@ class Writing(_Base):
                 return
             text = message.text or fmt.body(message)
         copied = clipboard.copy(text)
-        self._flash("Copied." if copied else "The clipboard is in use by another program.")
+        self._flash("Copied." if copied else clipboard.COPY_FAILED)
 
     # -- helpers
 

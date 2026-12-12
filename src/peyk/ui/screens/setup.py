@@ -57,7 +57,7 @@ class SetupScreen(Screen[Secrets]):
             yield Static(
                 "Telegram needs every app to have its own API keys. Get yours at "
                 "my.telegram.org, under API development tools. They are encrypted "
-                "for your Windows account and stay on this computer.",
+                "and saved on this computer.",
                 markup=False,
                 classes="help",
             )

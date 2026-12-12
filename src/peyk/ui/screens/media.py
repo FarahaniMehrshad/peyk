@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import os
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 from textual import on
 
@@ -229,7 +229,7 @@ class MediaActions(_Base):
     async def _download(self, message: Message, media: Media, name: str) -> None:
         started = time.monotonic()
         key = (message.chat_id, message.id)
-        part = self.folder_for_files / f"{name}.{os.getpid()}-{message.id}.part"
+        part = self.folder_for_files / f".peyk-{uuid4().hex}.part"
         done = False
         try:
             sink = files.Sink(part)

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import logging
+import sys
 from typing import Any, Protocol
 
 import numpy as np
@@ -19,11 +20,13 @@ RATE = 48_000  # what Telegram's voice messages use
 LONGEST = 600  # seconds
 SHORTEST = 0.5
 BARS = 100  # of the waveform Telegram shows
-NO_MICROPHONE = "No microphone was found. Plug one in, or pick one in Windows' sound settings."
-BLOCKED = (
-    "Only silence came from the microphone. If Windows blocks it: Settings > Privacy & "
-    'security > Microphone, turn on "Let desktop apps access your microphone".'
-)
+NO_MICROPHONE = "No microphone was found. Plug one in, or pick one in your sound settings."
+BLOCKED = "Only silence came from the microphone. Check the input in Settings > Sound."
+if sys.platform == "win32":
+    BLOCKED = (
+        "Only silence came from the microphone. If Windows blocks it: Settings > Privacy & "
+        'security > Microphone, turn on "Let desktop apps access your microphone".'
+    )
 NO_SPEAKER = "Sound cannot be played: no speakers or headphones were found."
 CANNOT_PLAY = "This voice message cannot be played."
 
@@ -219,7 +222,9 @@ class _Capture:
                 found.append(str(error))
         log.info("recording failed: %s", "; ".join(found))
         # What Windows says when its privacy settings keep the microphone from apps
-        blocked = any("unanticipated host error" in e.lower() for e in found)
+        blocked = sys.platform == "win32" and any(
+            "unanticipated host error" in e.lower() for e in found
+        )
         raise AudioError(BLOCKED if blocked else NO_MICROPHONE)
 
     def _take(self, data: np.ndarray, frames: int, time: Any, status: Any) -> None:

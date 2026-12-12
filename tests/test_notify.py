@@ -1,9 +1,17 @@
 """The thread that talks to Windows. Nothing is really shown (see conftest)."""
 
+import sys
+from types import SimpleNamespace
+
 import pytest
 
 from peyk.platform import notify
 from peyk.platform.notify import SENDER, Toaster
+
+
+@pytest.fixture(autouse=True)
+def windows_platform(monkeypatch):
+    monkeypatch.setattr(notify, "sys", SimpleNamespace(platform="win32"))
 
 
 @pytest.fixture
@@ -116,6 +124,7 @@ def test_trouble_later_does_not(toaster, windows):
     assert len(windows.shown) == 2
 
 
-def test_raising_a_window_that_is_gone():
+def test_raising_a_window_that_is_gone(monkeypatch):
+    monkeypatch.setattr(notify, "sys", sys)
     notify.bring_to_front(0)
     notify.bring_to_front(0x7FFFFFF0)

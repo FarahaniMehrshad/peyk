@@ -1,4 +1,4 @@
-"""Windows notifications, one per chat. They never get in the way of the app."""
+"""Notification contract and its Windows implementation."""
 
 from __future__ import annotations
 
@@ -30,10 +30,10 @@ class Notifier(Protocol):
     def forget(self, chat_id: int) -> None: ...
 
     def clear(self, for_good: bool = False) -> None:
-        """Take them all away. `for_good`: leave no trace in Windows."""
+        """Take them all away. With `for_good`, also remove any sender registration."""
         ...
 
-    def close(self) -> None: ...
+    async def shutdown(self) -> None: ...
 
 
 class Toaster:
@@ -62,6 +62,9 @@ class Toaster:
     def clear(self, for_good: bool = False) -> None:
         if self._thread or for_good:
             self._later(self._clear, for_good)
+
+    async def shutdown(self) -> None:
+        self.close()
 
     def close(self) -> None:
         job = self._later(self._clear, False) if self._thread else None

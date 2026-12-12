@@ -21,7 +21,7 @@ TEMPLATE = f"""\
 
 [network]
 # Overrides the proxy entered on the setup screen. Examples:
-#   proxy = "system"                        use the Windows proxy
+#   proxy = "system"                        use the Windows proxy or Linux proxy environment
 #   proxy = "none"                          connect directly
 #   proxy = "socks5://127.0.0.1:1080"
 #   proxy = "http://user:password@host:8080"
@@ -29,11 +29,12 @@ TEMPLATE = f"""\
 # A password written here is stored in plain text; the setup screen encrypts it.
 
 [text]
-# reorder   Windows Terminal (default)
+# auto      shape in GNOME Terminal, reorder elsewhere
+# reorder   terminals that join Arabic letters but leave them in screen order
 # shape     terminals that do not join Arabic letters
 # terminal  terminals with full right-to-left support
 # off       leave text alone
-rtl = "reorder"
+rtl = "auto"
 # How lam-alef is drawn: stretch (joined, one cell wider), split, font, or auto
 # (font in WezTerm, stretch in Windows Terminal)
 lam_alef = "auto"
@@ -59,7 +60,7 @@ animate = true
 folder = ""
 
 [notifications]
-# Windows notifications for new messages, except in muted chats
+# Desktop notifications for new messages, except in muted chats
 enabled = true
 # Without it, they say who wrote but not what
 show_content = true
@@ -92,7 +93,7 @@ class ConfigError(Exception):
 @dataclass(frozen=True, slots=True)
 class Config:
     proxy: str = ""  # empty: use the one from the setup screen
-    rtl: str = "reorder"
+    rtl: str = "auto"
     lam_alef: str = "auto"
     formatting: bool = True
     theme: str = "terminal"
@@ -108,7 +109,7 @@ class Config:
 
 
 _CHOICES = {
-    "rtl": ("reorder", "shape", "terminal", "off"),
+    "rtl": ("auto", "reorder", "shape", "terminal", "off"),
     "lam_alef": ("auto", "stretch", "split", "font"),
     "images": ("auto", "iterm", "sixel", "blocks", "off"),
 }
