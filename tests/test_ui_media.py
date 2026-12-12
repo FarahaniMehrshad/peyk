@@ -493,7 +493,7 @@ async def test_picking_a_file(folder):
         await d.open(sample.PHOTOS)
         await d.press("a")
         assert isinstance(d.app.screen, FilePicker)
-        assert "notes.txt" in d.text() and "sub\\" in d.text()
+        assert "notes.txt" in d.text() and f"sub{os.sep}" in d.text()
         await d.press(*"notes", "enter")
         assert isinstance(d.app.screen, MainScreen)
         assert "File notes.txt (5 B)" in d.text()
@@ -561,14 +561,15 @@ async def test_paths_that_do_not_exist(folder):
     async with run() as d:
         await d.open(sample.PHOTOS)
         await d.press("a")
-        await paste(d, r"C:\no\such\file.txt")
+        await paste(d, str(folder / "missing.txt"))
         assert "no such file" in d.text()
         await d.press("enter")
         assert isinstance(d.app.screen, FilePicker)
 
 
-def test_typed_paths():
-    assert typed_path(r'"C:\a b.txt"') == Path(r"C:\a b.txt")
+def test_typed_paths(tmp_path):
+    absolute = tmp_path / "a b.txt"
+    assert typed_path(f'"{absolute}"') == absolute
     assert typed_path("notes") is typed_path("") is typed_path("a\0b") is None
     assert typed_path("~/x").is_absolute()
 
@@ -580,6 +581,19 @@ def test_listing_is_newest_first(tmp_path):
         (folder / name).write_text("x")
         os.utime(folder / name, (1000 + i, 1000 + i))
     assert [i.name for i in listing(folder)] == ["new.txt", "old.txt"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX has a single filesystem root")
+async def test_backspace_at_filesystem_root_stays_at_root(folder, monkeypatch):
+    root = Path(folder.anchor)
+    monkeypatch.setattr(picker_module, "listing", lambda _: [])
+    async with run() as d:
+        await d.open(sample.PHOTOS)
+        d.app.push_screen(FilePicker(d.screen._options, root))
+        await d.settle()
+        d.app.screen.box.post_message(events.Key("backspace", "\x7f"))
+        await d.settle()
+        assert isinstance(d.app.screen, FilePicker) and d.app.screen.folder == root
 
 
 # -- clipboard picture

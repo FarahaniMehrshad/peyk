@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import stat
+import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -49,15 +50,18 @@ def listing(folder: Path) -> list[Item]:
         for entry in found:
             if len(items) >= MAX_LISTED:
                 break
+            if entry.name.startswith("."):
+                continue
             try:
+                if sys.platform == "win32":
+                    # Check the link's own flags for Windows' hidden compatibility folders.
+                    own = entry.stat(follow_symlinks=False)
+                    if own.st_file_attributes & hidden:
+                        continue
                 info = entry.stat()
-                # A link's own attributes: the folders Windows keeps for old programs.
-                own = entry.stat(follow_symlinks=False)
             except OSError:
                 continue
-            if own.st_file_attributes & hidden or entry.name.startswith("."):
-                continue
-            is_folder = entry.is_dir()
+            is_folder = stat.S_ISDIR(info.st_mode)
             size = 0 if is_folder else info.st_size
             items.append(Item(Path(entry.path), is_folder, size, info.st_mtime))
     items.sort(key=lambda item: -item.changed)
@@ -151,7 +155,7 @@ class FilePicker(ModalScreen[Attachment | None]):
     def _entry(self, item: Item) -> Entry:
         name = sanitize_line(item.name or str(item.path))
         if item.folder:
-            return Entry(f"{name}\\", item, right="folder")
+            return Entry(f"{name}{os.sep}", item, right="folder")
         when = fmt.list_date(datetime.fromtimestamp(item.changed).astimezone())
         return Entry(name, item, right=f"{fmt.size(item.size)}   {when}")
 
@@ -211,7 +215,7 @@ class FilePicker(ModalScreen[Attachment | None]):
     def _up(self) -> None:
         if self.folder.parent != self.folder:
             self._go(self.folder.parent)
-        else:
+        elif sys.platform == "win32":
             self.run_worker(self._list_drives(), group="list", exclusive=True)
 
     async def _list_drives(self) -> None:
