@@ -2,6 +2,7 @@
 
 import logging
 import sqlite3
+import stat
 import subprocess
 import sys
 
@@ -71,7 +72,8 @@ def test_secrets_round_trip_without_plain_text(home):
     raw = home.secrets.read_bytes()
     assert b"hunter2" not in raw and b"0123456789abcdef" not in raw and b"1234567" not in raw
     assert secrets.load(home.secrets) == original
-    assert [p.name for p in home.data_dir.iterdir()] == ["secrets.bin"]
+    expected = {"secrets.bin", "storage.key"} if sys.platform == "linux" else {"secrets.bin"}
+    assert {p.name for p in home.data_dir.iterdir()} == expected
 
 
 def test_secrets_do_not_show_in_repr():
@@ -85,9 +87,26 @@ def test_missing_and_damaged_secrets(home):
     home.secrets.write_bytes(b"garbage")
     with pytest.raises(secrets.SecretError):
         secrets.load(home.secrets)
-    home.secrets.write_bytes(secrets.protect(b'{"unexpected": 1}'))
+    home.secrets.write_bytes(secrets.protect(b'{"unexpected": 1}', home.secrets))
     with pytest.raises(secrets.SecretError):
         secrets.load(home.secrets)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux profile key permissions")
+def test_linux_profile_key_is_private_and_required(home):
+    original = secrets.Secrets(42, "0123456789abcdef" * 2)
+    secrets.save(home.secrets, original)
+    key = home.data_dir / "storage.key"
+    assert stat.S_IMODE(key.stat().st_mode) == 0o600
+
+    key.chmod(0o644)
+    with pytest.raises(secrets.SecretError, match="private file"):
+        secrets.load(home.secrets)
+
+    key.unlink()
+    with pytest.raises(secrets.SecretError, match="profile encryption key"):
+        secrets.load(home.secrets)
+    assert not key.exists()
 
 
 # -- session

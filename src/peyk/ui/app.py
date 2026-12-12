@@ -85,7 +85,9 @@ class PeykApp(App[None]):
         from textual.filter import Monochrome, NoColor
 
         want = NoColor if self.native_ansi_color else Monochrome
-        self._filters = [want() if isinstance(f, (Monochrome, NoColor)) else f for f in self._filters]
+        self._filters = [
+            want() if isinstance(f, (Monochrome, NoColor)) else f for f in self._filters
+        ]
 
     def on_load(self) -> None:
         use_lazy_tasks()
@@ -113,7 +115,7 @@ class PeykApp(App[None]):
         try:
             self._secrets = secret_store.load(self._paths.secrets)
         except SecretError:
-            notice = "The saved API keys cannot be read on this Windows account. Enter them again."
+            notice = "The saved API keys cannot be read with this profile. Enter them again."
         if self._secrets:
             self._sign_in()
         else:
@@ -212,7 +214,7 @@ class PeykApp(App[None]):
             self._send(terminal.tab_title(None))
             self._titled = False
         if self._notifier:
-            self._notifier.close()
+            await self._notifier.shutdown()
         await self._close_backend()
 
     def _replace(self, screen, callback=None) -> None:

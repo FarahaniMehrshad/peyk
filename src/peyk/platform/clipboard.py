@@ -1,19 +1,59 @@
-"""Windows clipboard: put text on it, and take a picture off it."""
+"""Put text on the desktop clipboard, and take a picture off it."""
 
 from __future__ import annotations
 
 import io
+import os
 import struct
+import subprocess
 import sys
 import time
 
 _UNICODE_TEXT = 13
 _DIB = 8
 _MOVEABLE = 2
+_PNG = b"\x89PNG\r\n\x1a\n"
+COPY_FAILED = "Could not copy to the system clipboard."
+
+
+def _linux_clipboard(text: str | None = None) -> bytes | None:
+    writing = text is not None
+    data = text.encode("utf-8") if writing else None
+    commands = []
+    if os.environ.get("WAYLAND_DISPLAY"):
+        commands.append(
+            ["wl-copy", "--type", "text/plain;charset=utf-8"]
+            if writing
+            else ["wl-paste", "--no-newline", "--type", "image/png"]
+        )
+    if os.environ.get("DISPLAY"):
+        commands.append(
+            ["xclip", "-selection", "clipboard", "-in" if writing else "-out",
+             "-target", "UTF8_STRING" if writing else "image/png"]  # fmt: skip
+        )
+    for command in commands:
+        try:
+            result = subprocess.run(
+                command,
+                input=data,
+                stdout=subprocess.DEVNULL if writing else subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                timeout=1,
+                check=True,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if writing:
+            return b""
+        if result.stdout.startswith(_PNG):
+            return result.stdout
+    return None
 
 
 def copy(text: str) -> bool:
-    """False if another program holds the clipboard, or this is not Windows."""
+    """Return whether text was copied to the system clipboard."""
+    if sys.platform == "linux":
+        return _linux_clipboard(text) is not None
     if sys.platform != "win32":
         return False
     import ctypes
@@ -54,7 +94,9 @@ def copy(text: str) -> bool:
 
 
 def paste_image() -> bytes | None:
-    """A PNG from the clipboard, or None if there is no picture (or not Windows)."""
+    """A PNG from the clipboard, or None if there is no supported picture."""
+    if sys.platform == "linux":
+        return _linux_clipboard()
     if sys.platform != "win32":
         return None
     import ctypes
@@ -95,7 +137,7 @@ def paste_image() -> bytes | None:
                 raw = ctypes.string_at(pointer, kernel32.GlobalSize(handle))
             finally:
                 kernel32.GlobalUnlock(handle)
-            if fmt == png_format and raw[:8] == b"\x89PNG\r\n\x1a\n":
+            if fmt == png_format and raw.startswith(_PNG):
                 return raw
             if fmt == _DIB:
                 return _dib_to_png(raw)

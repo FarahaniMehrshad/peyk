@@ -1,9 +1,10 @@
-"""Hand files and links to Windows."""
+"""Hand files and links to the desktop."""
 
 from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,17 +19,23 @@ def open_file(path: Path) -> None:
     """Only types that show something; `show` is for the rest."""
     if not can_open(path):
         raise CannotOpen("Peyk does not run programs.")
-    _start(str(path), "Windows has no program for this kind of file.")
+    target = path if sys.platform == "win32" else path.absolute()
+    _start(str(target), "The file could not be opened.")
 
 
 def show(path: Path) -> None:
     """Show a file in its folder, or a folder."""
+    trouble = "The folder could not be shown."
+    if sys.platform != "win32":
+        folder = path if path.is_dir() else path.parent
+        _start(str(folder.absolute()), trouble)
+        return
     # Explorer wants exactly this quoting; names cannot contain quotes.
     command = f'explorer.exe "{path}"' if path.is_dir() else f'explorer.exe /select,"{path}"'
     try:
         subprocess.Popen(command)
     except OSError as error:
-        raise CannotOpen("The folder could not be shown.") from error
+        raise CannotOpen(trouble) from error
 
 
 def is_web_link(url: str) -> bool:
@@ -48,6 +55,14 @@ def open_link(url: str) -> None:
 
 def _start(what: str, trouble: str) -> None:
     try:
-        os.startfile(what)
+        if sys.platform == "win32":
+            os.startfile(what)
+        else:
+            subprocess.Popen(
+                ["xdg-open", what],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
     except OSError as error:
         raise CannotOpen(trouble) from error

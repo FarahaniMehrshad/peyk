@@ -582,7 +582,7 @@ class Notes:
         self.shown.clear()
         self.events.append("cleared for good" if for_good else "cleared")
 
-    def close(self):
+    async def shutdown(self):
         self.shown.clear()
         self.events.append("closed")
 

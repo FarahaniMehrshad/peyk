@@ -1,6 +1,7 @@
 """The real backend against a stand-in for Telethon's client."""
 
 import asyncio
+import platform
 from datetime import UTC, datetime
 
 import pytest
@@ -287,7 +288,7 @@ async def test_client_options(home):
     client = make_client(home.session, 1, "h" * 32, parse("socks5://u:p@h:1"))
     assert client._proxy == ("socks5", "h", 1, True, "u", "p")
     assert client._init_request.device_model == "Peyk"
-    assert client._init_request.system_version == "Windows"
+    assert client._init_request.system_version == platform.system()
     client.session.close()
     secret = "ee" + "1" * 30
     client = make_client(home.session, 1, "h" * 32, parse(f"tg://proxy?server=h&port=1&secret={secret}"))

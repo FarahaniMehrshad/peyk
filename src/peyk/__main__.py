@@ -32,9 +32,19 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _run_app(app: PeykApp) -> None:
+def _run_app(app: PeykApp, rtl: str) -> None:
     if sys.platform != "win32":
-        app.run()
+        from peyk.platform.terminal import vte
+
+        # In VTE, keep text in the screen order Peyk supplies across the whole row.
+        explicit = vte() and rtl != "terminal" and sys.stdout.isatty()
+        if explicit:
+            print("\x1b[8l", end="", flush=True)
+        try:
+            app.run()
+        finally:
+            if explicit:
+                print("\x1b[8h", end="", flush=True)
         return
 
     from peyk.platform.windows_loop import WindowsEventLoop
@@ -73,15 +83,15 @@ def main(argv: list[str] | None = None) -> int:
         fake = FakeBackend(signed_in=arguments.demo == "main", chatter=8.0)
         with tempfile.TemporaryDirectory(prefix="peyk-demo-", ignore_cleanup_errors=True) as folder:
             config = replace(config, folder=folder)
-            _run_app(PeykApp(config, None, backend=fake, graphics=pictures, palette=colours))
+            app = PeykApp(config, None, backend=fake, graphics=pictures, palette=colours)
+            _run_app(app, config.rtl)
         return 0
 
     from peyk import logs
     from peyk.backend.telegram import TelegramBackend
-    from peyk.platform.notify import Toaster
+    from peyk.platform.notify import Notifier, Toaster
 
     lock = InstanceLock(paths.lock)
-    notifier = Toaster()  # also when they are off: they can be turned on in Peyk
     try:
         lock.acquire()
     except AlreadyRunning:
@@ -89,7 +99,15 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     try:
         logs.setup(paths.log)
-        notifier.start()
+        notifier: Notifier  # also when off: they can be turned on in Peyk
+        if sys.platform == "linux":
+            from peyk.platform.linux_notify import LinuxNotifier
+
+            notifier = LinuxNotifier()
+        else:
+            toaster = Toaster()
+            toaster.start()
+            notifier = toaster
         app = PeykApp(
             config,
             paths,
@@ -100,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
             palette=colours,
             notifier=notifier,
         )
-        _run_app(app)
+        _run_app(app, config.rtl)
     finally:
         lock.release()
     return 0

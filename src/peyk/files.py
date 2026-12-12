@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import sys
 import tempfile
 from collections.abc import Iterator
 from datetime import datetime
@@ -57,7 +58,11 @@ def safe_name(name: str, fallback: str = "file") -> str:
         stem = fallback
     if _RESERVED.match(stem.split(".")[0].strip()):
         stem = f"_{stem}"
-    return stem[:MAX_NAME].rstrip(". ") + (f".{suffix}" if suffix else "")
+    stem, suffix = stem[:MAX_NAME], f".{suffix}" if suffix else ""
+    if sys.platform == "linux":
+        # Leave room in the 255-byte filename for " (2)" and later collisions.
+        stem = stem.encode()[: 240 - len(suffix.encode())].decode(errors="ignore")
+    return stem.rstrip(". ") + suffix
 
 
 def can_open(path: Path) -> bool:
@@ -79,13 +84,20 @@ def existing(folder: Path, name: str, size: int, sent: datetime) -> Path | None:
 def finish(part: Path, name: str, sent: datetime) -> Path:
     """Give a complete download its name. Never replaces anything."""
     try:
+        timestamp = sent.timestamp()
+        os.utime(part, (timestamp, timestamp))
         for path in _numbered(part.parent, name):
             try:
-                os.rename(part, path)  # on Windows this fails if it exists
+                if sys.platform == "win32":
+                    os.rename(part, path)  # Windows refuses to replace an existing file.
+                else:
+                    os.link(part, path)  # Publish atomically without overwriting on POSIX.
             except FileExistsError:
                 continue
-            _mark_as_downloaded(path)
-            os.utime(path, (sent.timestamp(), sent.timestamp()))
+            if sys.platform == "win32":
+                _mark_as_downloaded(path)
+            else:
+                part.unlink()
             return path
     except OSError as error:
         raise disk_trouble("saved", error) from error

@@ -1,4 +1,4 @@
-"""Encrypt small secrets with Windows DPAPI.
+"""Encrypt small secrets with Windows DPAPI or a private Linux profile key.
 
 DPAPI ties the ciphertext to the current Windows user, so a copied file is
 useless to another account or machine. It does not protect against programs
@@ -10,7 +10,9 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import stat
 import sys
+import tempfile
 from ctypes import wintypes
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -20,7 +22,7 @@ _UI_FORBIDDEN = 0x1
 
 
 class SecretError(Exception):
-    """Data could not be encrypted or decrypted."""
+    """Data could not be stored or read safely."""
 
 
 class _Blob(ctypes.Structure):
@@ -56,11 +58,52 @@ def _crypt(function: str, data: bytes) -> bytes:
         kernel32.LocalFree(out.data)
 
 
-def protect(data: bytes) -> bytes:
+def _profile_cipher(path: Path, *, create: bool):
+    from cryptography.fernet import Fernet
+
+    key_path = path.with_name("storage.key")
+    try:
+        if create and not key_path.exists():
+            # Publish a complete key without replacing a key created by another writer.
+            with tempfile.NamedTemporaryFile(dir=key_path.parent) as temporary:
+                temporary.write(Fernet.generate_key())
+                temporary.flush()
+                os.fsync(temporary.fileno())
+                try:
+                    os.link(temporary.name, key_path)
+                except FileExistsError:
+                    pass
+        fd = os.open(key_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_uid != os.getuid()
+                or info.st_mode & 0o077
+            ):
+                raise SecretError("storage.key must be a private file owned by the current user")
+            key = stream.read(45)
+            if len(key) != 44:
+                raise SecretError("storage.key is damaged")
+            return Fernet(key)
+    except (OSError, ValueError) as error:
+        raise SecretError("the profile encryption key cannot be read or created") from error
+
+
+def protect(data: bytes, path: Path) -> bytes:
+    if sys.platform == "linux":
+        return _profile_cipher(path, create=True).encrypt(data)
     return _crypt("CryptProtectData", data)
 
 
-def unprotect(data: bytes) -> bytes:
+def unprotect(data: bytes, path: Path) -> bytes:
+    if sys.platform == "linux":
+        from cryptography.fernet import InvalidToken
+
+        try:
+            return _profile_cipher(path, create=False).decrypt(data)
+        except InvalidToken as error:
+            raise SecretError("the stored data cannot be decrypted with this profile") from error
     return _crypt("CryptUnprotectData", data)
 
 
@@ -78,16 +121,22 @@ def load(path: Path) -> Secrets | None:
     except FileNotFoundError:
         return None
     try:
-        return Secrets(**json.loads(unprotect(raw)))
+        return Secrets(**json.loads(unprotect(raw, path)))
     except (ValueError, TypeError) as error:
         raise SecretError("the stored API keys are damaged") from error
 
 
 def save(path: Path, secrets: Secrets) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
-    temporary.write_bytes(protect(json.dumps(asdict(secrets)).encode()))
-    os.replace(temporary, path)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    sealed = protect(json.dumps(asdict(secrets)).encode(), path)
+    fd, name = tempfile.mkstemp(dir=path.parent)
+    pending = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(sealed)
+        os.replace(pending, path)
+    finally:
+        pending.unlink(missing_ok=True)
 
 
 def delete(path: Path) -> None:

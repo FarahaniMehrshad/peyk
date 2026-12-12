@@ -16,16 +16,17 @@ from peyk.secrets import SecretError, protect, unprotect
 
 
 class SessionUnreadable(Exception):
-    """The session file belongs to another Windows user or is damaged."""
+    """The session file cannot be read with the current profile."""
 
 
 class EncryptedSession(SQLiteSession):
     def __init__(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        self._profile_path = path
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             super().__init__(str(path))
             row = self._execute("select auth_key from sessions")
-            key = unprotect(row[0]) if row and row[0] else b""
+            key = unprotect(row[0], path) if row and row[0] else b""
         except SecretError as error:
             self.close()
             raise SessionUnreadable from error
@@ -43,7 +44,11 @@ class EncryptedSession(SQLiteSession):
         self._auth_key, self._tmp_auth_key = key, temporary
 
     def _update_session_table(self):
-        sealed = protect(self._auth_key.key) if self._auth_key and self._auth_key.key else b""
+        sealed = (
+            protect(self._auth_key.key, self._profile_path)
+            if self._auth_key and self._auth_key.key
+            else b""
+        )
         cursor = self._cursor()
         cursor.execute("delete from sessions")
         cursor.execute(

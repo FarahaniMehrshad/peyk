@@ -211,7 +211,7 @@ async def test_too_short_and_silent():
         d.audio.silent = True
         await record(d)
         await d.press("enter")
-        assert "Privacy & security > Microphone" in notice(d)
+        assert notice(d) == audio.BLOCKED
         assert calls(d, "upload") == []
 
 
