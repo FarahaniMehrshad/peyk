@@ -1,35 +1,89 @@
-# Peyk
+# 📬 Peyk
 
-A Telegram client for the Windows terminal, used from the keyboard like vim. No WSL, no compiler.
+A Telegram client for the Windows terminal, used from the keyboard. No WSL, no compiler.
 
-Chats and folders, tabs, replies, edits, formatting, reactions, search, files and pictures (shown in
-the terminal), stickers and GIFs, voice messages, forwarding, pinned messages, notifications, and
-Persian, Arabic and Hebrew text. One account; no secret chats or calls.
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+![Keyboard first](https://img.shields.io/badge/keyboard-vim--style-111111)
+![No WSL required](https://img.shields.io/badge/WSL-not%20required-2ea44f)
+![No compiler required](https://img.shields.io/badge/compiler-not%20required-2ea44f)
+![MIT licence](https://img.shields.io/badge/license-MIT-blue)
 
-![A group chat in Peyk, next to the chat list](docs/chats.png)
+[Compared with Telegram](#peyk-next-to-telegram) · [Themes](#themes) · [Install](#install) · [Keys](#keys) · [Details](#details) · [Right to left](#persian-arabic-and-hebrew)
 
-*The made-up chats of `peyk --demo`, in Windows Terminal.*
+![A group chat in Peyk, next to the chat list](docs/chat.png)
 
-## Install
+> 🖼️ Made-up chats, written in English for these pictures. Persian, Arabic and Hebrew work the same.
 
-You need Windows 10 or 11 and a terminal: [WezTerm](https://wezterm.org) shows pictures sharpest,
-in all their colours, and flags as flags; [Windows Terminal](https://aka.ms/terminal) works too
-(1.22 or later shows pictures sharply). Python is not needed: uv brings its own.
+## ✨ Peyk next to Telegram
 
-Take WezTerm's nightly build: the last stable release, from 2024, comes with an old Windows
-console layer that breaks the frames of Peyk's panes. Download `WezTerm-nightly-setup.exe`, or the
-`.zip` to run it without installing, from the
-[nightly release](https://github.com/wezterm/wezterm/releases/tag/nightly). winget's
-`wez.wezterm.nightly` often fails with "Installer hash does not match": the build changes every
-night.
+The everyday Telegram client, in the terminal. ✅ means it is there.
 
-1. Install [uv](https://docs.astral.sh/uv/), in PowerShell:
+| | Telegram | Peyk |
+|---|:---:|:---:|
+| Private chats, groups, channels, bots, Saved Messages | ✅ | ✅ |
+| Folders, archive, mute, pin a chat, mark read, typing | ✅ | ✅ |
+| Several chats open at once | | ✅ tabs |
+| Write, reply, edit, delete, copy, forward | ✅ | ✅ |
+| Bold, italic, strike, code, spoilers, links | ✅ | ✅ |
+| Reactions, pinned messages, channel comments | ✅ | ✅ |
+| Buttons on messages and on a bot's keyboard | ✅ | ✅ |
+| A send that failed is tried again, never twice | ✅ | ✅ |
+| Photos in the chat, a full-window viewer, spoilers kept covered | ✅ | ✅ |
+| Stickers, GIFs, voice messages, files, shared media | ✅ | ✅ |
+| Stickers and GIFs that move | ✅ | ✅ in WezTerm |
+| Search chats, messages, and people | ✅ | ✅ |
+| Windows notifications | ✅ | ✅ |
+| Persian, Arabic and Hebrew | ✅ | ✅ |
+| Proxy | ✅ | ✅ |
+| Colours | ✅ | ✅ themes, or the terminal's own |
+| Vim keys, a command bar, keys by physical position | | ✅ |
+| More than one account | ✅ | — |
+| Secret chats | ✅ | — |
+| Voice and video calls | ✅ | — |
+| Stories | ✅ | — | |
+
+![A photo, a sticker, a GIF, a voice message and a covered spoiler](docs/pictures.png)
+
+> A photo, a sticker, a GIF, a voice message and a spoiler, in one chat.
+
+![The sticker picker: packs on the left, a grid of stickers on the right](docs/stickers.png)
+
+> Sticker packs, with the one you last used already open.
+
+## 🎨 Themes
+
+`:theme` inside Peyk, or `theme` under `[appearance]` in `config.toml`, switches the colours.
+The picture is the same chat in every theme that ships with Peyk.
+
+![The same chat in each bundled theme](docs/themes.png)
+
+`github-dark-terminal` is not in that grid. It keeps the terminal's own background, including a
+see-through one, and a flat picture cannot show the desktop behind it. In the light themes,
+coloured text is a little darker than the original palettes, so that it can be read. Your own
+`*.json` files go in the themes folder next to `config.toml` (same shape as the bundled ones);
+`"background": "terminal"` in one keeps the terminal's own background. `:theme` lists them
+(`j`/`k` move, Enter chooses).
+
+## 📦 Install
+
+You need Windows 10 or 11 and a terminal.
+
+| Terminal | Pictures |
+|---|---|
+| [WezTerm](https://wezterm.org) nightly | Sharpest: full colour, real transparency, flags as flags |
+| [Windows Terminal](https://aka.ms/terminal) 1.22 or later | Sharp (Sixel) |
+
+Python is not needed: uv brings its own.
+
+> 🌙 **Use WezTerm's nightly build.** The last stable release, from 2024, comes with an old Windows console layer that breaks the frames of Peyk's panes. Download `WezTerm-nightly-setup.exe`, or the `.zip` to run it without installing, from the [nightly release](https://github.com/wezterm/wezterm/releases/tag/nightly). winget's `wez.wezterm.nightly` often fails with "Installer hash does not match": the build changes every night.
+
+1. **Install [uv](https://docs.astral.sh/uv/)** in PowerShell:
 
    ```powershell
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
    ```
 
-2. Install Peyk, then open a new terminal:
+2. **Install Peyk**, then open a new terminal:
 
    ```powershell
    uv tool install git+https://github.com/FarahaniMehrshad/peyk
@@ -37,27 +91,27 @@ night.
 
    If `peyk` is then not found, run `uv tool update-shell` and open a new terminal again.
 
-3. Get API keys. Telegram wants every app to have its own: sign in at <https://my.telegram.org>,
-   open "API development tools", and create an app (any name and short name will do). Keep the
-   page open: you need its `api_id` and `api_hash`.
+3. **Look around** with `peyk --demo`. Everything works on made-up chats, and nothing is sent anywhere.
 
-4. Run `peyk`. It asks for the two keys (and a proxy, if you need one), then your phone number,
-   the login code Telegram sends you, and your password if you set one.
+4. **Get API keys** when you want your own chats. Telegram wants every app to have its own: sign in at <https://my.telegram.org>, open "API development tools", and create an app (any name and short name will do). Keep the page open: you need its `api_id` and `api_hash`.
 
-The first start after installing takes a few seconds longer. To look around without an account,
-run `peyk --demo`: everything works on made-up chats, and nothing is sent anywhere.
+5. **Run `peyk`.** It asks for the two keys (and a proxy, if you need one), then your phone number, the login code Telegram sends you, and your password if you set one.
 
-Update with `uv tool upgrade peyk`. Remove it with `uv tool uninstall peyk`; your settings and login
-stay (see [Where things are](#where-things-are)), so log out first (`L`) if you want them gone.
+The first start after installing takes a few seconds longer.
 
-## First steps
+| | |
+|---|---|
+| 🔄 Update | `uv tool upgrade peyk` |
+| 🗑️ Remove | `uv tool uninstall peyk` |
+
+Your settings and login stay (see [Where things are](#where-things-are)), so log out first (`L`) if you want them gone.
+
+## ⌨️ Keys
 
 `j` and `k` move through the chats, `Enter` opens one, `i` starts writing and `Enter` sends.
 `Esc` stops writing, `h` goes back to the list, `q` quits. In a chat, `j` and `k` select a message
 to reply to (`r`), react to (`+`), open (`o`) and so on. `F1` lists every key, and `:` opens the
 command bar, where typing shows what there is.
-
-## Keys
 
 | Key | Action |
 |---|---|
@@ -100,10 +154,11 @@ logout = ""          # no key
 
 The actions: `down` `up` `page_down` `page_up` `newest` `focus_list` `focus_chat` `open` `next_tab`
 `previous_tab` `close_tab` `close_others` `fullscreen` `deselect` `write` `reply` `edit` `delete`
-`copy` `react` `forward` `replied_to` `back` `pinned` `chat_menu` `open_media` `preview` `shared_media` `attach` `stickers` `gifs`
-`voice` `find_chat` `find_message` `find_sender` `command` `help` `quit` `logout`. If two have the
-same key, or one is not a key, Peyk says so and does not start. Arrows, PgUp, PgDn, `Ctrl+D`,
-`Ctrl+U`, End and `Ctrl+Q` always work; digits are for folders and tabs.
+`copy` `react` `forward` `replied_to` `back` `pinned` `chat_menu` `open_media` `preview`
+`shared_media` `attach` `stickers` `gifs` `voice` `find_chat` `find_message` `find_sender`
+`command` `help` `quit` `logout`. If two have the same key, or one is not a key, Peyk says so and
+does not start. Arrows, PgUp, PgDn, `Ctrl+D`, `Ctrl+U`, End and `Ctrl+Q` always work; digits are
+for folders and tabs.
 
 Letters typed quickly in a row can press a key instead, like vim's `inoremap jj <Esc>`:
 
@@ -116,15 +171,17 @@ jk = "enter"         # send
 Or inside Peyk, as in vim: `:map jj <Esc>` (or `:map jj esc`) makes one at once and keeps it in
 `config.toml`, `:unmap jj` forgets it, `:map jj` tells what it does, and `:map` alone lists them all.
 
-They work in every text box but the command bar, and leave no trace of the letters. A second between them and they
-stay letters, so `hajj` typed slowly is safe. They can stand for `esc`, `enter`, `ctrl+j` (new line),
-`backspace`, `delete`, the arrows, `home`, `end`, `ctrl+w`, `ctrl+u`, `ctrl+k`, `ctrl+z` and
-`ctrl+y`. They match what you type, so with a Persian layout write the Persian letters (`"تت" =
-"esc"`).
+They work in every text box but the command bar, and leave no trace of the letters. A second
+between them and they stay letters, so `hajj` typed slowly is safe. They can stand for `esc`,
+`enter`, `ctrl+j` (new line), `backspace`, `delete`, the arrows, `home`, `end`, `ctrl+w`,
+`ctrl+u`, `ctrl+k`, `ctrl+z` and `ctrl+y`. They match what you type, so with a Persian layout
+write the Persian letters (`"تت" = "esc"`).
 
-A chat is marked read only while it is open, the terminal has focus, and the message is on screen.
+> A chat is marked read only while it is open, the terminal has focus, and the message is on screen.
 
-## Writing
+## 📖 Details
+
+### ✍️ Writing
 
 `Enter` sends, `Ctrl+Enter` or `Ctrl+J` starts a new line, `Esc` stops writing and keeps the text.
 Every chat has its own draft until you quit. `**bold**`, `__italic__`, `~~strike~~`, `` `code` ``,
@@ -135,7 +192,7 @@ A message that cannot be sent stays in the chat, marked `!`. After network troub
 by itself, never sending twice. If Telegram refuses it, select it: `Enter` tries again, `e` takes it
 back for editing, `d` discards it. Quitting warns you; unsent messages and drafts are not kept.
 
-## Reactions and typing
+### 😄 Reactions and typing
 
 `+` on a selected message shows the reactions that this chat allows, your favourites first: `1`-`9`
 gives one of the first nine, or move and press `Enter`. Choosing yours again takes it back. Yours are
@@ -144,7 +201,7 @@ highlighted under the message. Custom emoji are shown as the ordinary emoji they
 Who is typing shows in the list and above the compose box. Others see when you type, unless you set
 `typing = false` under `[privacy]` in `config.toml`.
 
-## Forwarding, pinning, managing chats
+### 📌 Forwarding, pinning, managing chats
 
 `F` on a selected message asks where to (Saved Messages first, then your chats, or type a name),
 then whether to keep the sender's name. Trying again after a failure never forwards twice.
@@ -158,7 +215,7 @@ or the one in the bar.
 until you unmute it), archive it (the Archive tab shows it), pin it to the top, or mark it read or
 unread.
 
-## Notifications
+### 🔔 Notifications
 
 New messages are announced by Windows, one notification per chat, except in muted chats and in the
 chat you are looking at. A click opens the chat. They disappear when you read the chat anywhere,
@@ -169,12 +226,12 @@ changes. Windows only shows them from senders it knows, so Peyk registers its na
 (`HKCU\Software\Classes\AppUserModelId\Peyk.Telegram`); logging out or `:notifications off` removes
 that.
 
-## Searching
+### 🔎 Searching
 
 `?` searches this chat, or all chats from the list; `Tab` switches. `Enter` goes to the message, and
 `G` returns to the newest. Persian and Arabic spellings of the same letter match when finding chats.
 
-## Files, stickers and GIFs
+### 📎 Files, stickers and GIFs
 
 `o` downloads a file and opens it (`o` again stops the download), or opens a link; clicking a link
 opens it too. Files go to `Downloads\Peyk` (`:downloads` shows it), are never replaced, and are
@@ -195,9 +252,7 @@ goes to the next pack. `g` shows your saved GIFs. Move with `h` `j` `k` `l` and 
 you were replying, the sticker is the reply. Animated stickers and GIFs show as a still picture.
 Packs and GIFs are added in an official app.
 
-![The sticker picker: packs on the left, a grid of stickers on the right](docs/stickers.png)
-
-## Voice messages
+### 🎙️ Voice messages
 
 `o` on a voice message plays it inside Peyk, with `▶ 0:03 / 0:12` beside it; `o` again, or opening
 another chat, stops it. It is kept in memory, not saved.
@@ -207,13 +262,13 @@ While it records, a window shows `●`, the time and how loud it hears you, and 
 done. It stops by itself at 10 minutes. The sound is never written to disk. If only silence comes,
 Windows may be keeping the microphone from desktop apps: Settings > Privacy & security > Microphone.
 
-## Pictures
+### 🌄 Pictures
 
 Pictures show between the messages: sharpest in WezTerm, with all their colours and real
-transparency; sharp in Windows Terminal 1.22 or later (Sixel); elsewhere as coloured blocks. `p` fills the window with one; `h` `l` walk through the others.
-Spoilers stay covered until you select them. They are kept in memory only. In `config.toml`,
-`[images] inline = false` leaves only `p`, and `mode = "off"` turns them off (`"iterm"`, `"sixel"`
-and `"blocks"` choose a way to draw them).
+transparency; sharp in Windows Terminal 1.22 or later (Sixel); elsewhere as coloured blocks. `p`
+fills the window with one; `h` `l` walk through the others. Spoilers stay covered until you select
+them. They are kept in memory only. In `config.toml`, `[images] inline = false` leaves only `p`,
+and `mode = "off"` turns them off (`"iterm"`, `"sixel"` and `"blocks"` choose a way to draw them).
 
 In WezTerm, GIFs and stickers that move play, in messages and in the `s` and `g` pickers: each
 shows still at once and starts moving when it is ready. `[images] animate = false` keeps them
@@ -221,29 +276,7 @@ still, as other terminals show them. Your own stickers and saved GIFs, and their
 kept on disk (in `cache` next to the log, up to 300 MB), so the pickers open quickly after the
 first time; pictures in messages are not.
 
-## Colours
-
-By default Peyk takes the colours of your terminal, including a see-through background (the palette
-is read when it starts). Other themes ship as JSON:
-
-- Dark: `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `tokyo-night`,
-  `tokyo-night-storm`, `rose-pine`, `rose-pine-moon`, `gruvbox`, `nord`, `dracula`, `one-dark-pro`,
-  `solarized-dark`, `kanagawa-wave`, `everforest-dark`, `ayu-mirage`, `github-dark`, `monokai`,
-  `joey`, `cyberdream`.
-- Light: `catppuccin-latte`, `tokyo-night-day`, `rose-pine-dawn`, `gruvbox-light`,
-  `solarized-light`, `github-light`. In these, coloured text is a little darker than the original
-  palettes, so that it can be read.
-- On the terminal's own background, see-through too: `github-dark-terminal`, GitHub Dark's colours
-  otherwise.
-
-Set `theme = "rose-pine"` under `[appearance]` in `config.toml`, or `:theme` inside Peyk to open the
-list (`j`/`k` move, Enter chooses). Put your own `*.json` files in the themes folder next to
-`config.toml` (same shape as the bundled ones). `"background": "terminal"` in one keeps the
-terminal's own background.
-
-## Persian, Arabic and Hebrew
-
-![A chat in Persian, with a reply, a photo shown in the terminal and a link](docs/persian.png)
+## 🔤 Persian, Arabic and Hebrew
 
 Terminals join letters but do not order them, so Peyk does. In WezTerm, leave its own
 `bidi_enabled` off (the default): it would reorder whole screen rows, across Peyk's panes. WezTerm
@@ -273,27 +306,27 @@ Windows Terminal brings its own, newer Cascadia Mono. The profile's settings tak
 "font": { "face": "Hack Nerd Font, Cascadia Mono" }
 ```
 
-## Where things are
+## 📁 Where things are
 
 | What | Where |
 |---|---|
-| Settings | `%APPDATA%\peyk\config.toml` |
-| Colour themes (your own) | `%APPDATA%\peyk\themes\` |
-| API keys and proxy, encrypted | `%LOCALAPPDATA%\peyk\secrets.bin` |
-| Login, key encrypted | `%LOCALAPPDATA%\peyk\account.session` |
-| Log, redacted | `%LOCALAPPDATA%\peyk\peyk.log` |
+| ⚙️ Settings | `%APPDATA%\peyk\config.toml` |
+| 🎨 Colour themes (your own) | `%APPDATA%\peyk\themes\` |
+| 🔐 API keys and proxy, encrypted | `%LOCALAPPDATA%\peyk\secrets.bin` |
+| 🔑 Login, key encrypted | `%LOCALAPPDATA%\peyk\account.session` |
+| 📝 Log, redacted | `%LOCALAPPDATA%\peyk\peyk.log` |
 
 Encryption is Windows DPAPI: the files are useless to another Windows account or computer, but
 not to other programs running as you. Names, usernames and phone numbers of your contacts are not
 stored. Logging out revokes the session and deletes the login and the API keys.
 
-## Proxy
+## 🌐 Proxy
 
 Enter one on the setup screen (`Ctrl+S` while signing in): `socks5://`, `http://`,
 `tg://proxy?...`, `tg://socks?...`, a `t.me` proxy link, or `system` for the Windows proxy.
 FakeTLS MTProxies (secret starting with `ee`) are not supported yet.
 
-## Develop
+## 🛠️ Develop
 
 ```powershell
 git clone https://github.com/FarahaniMehrshad/peyk
@@ -307,6 +340,12 @@ uv run ruff check
 Tests never touch your account, settings, clipboard, speakers or microphone, and never open
 anything or show a notification.
 
-## Credits
+## 📄 Licence
+
+Peyk is released under the [MIT licence](LICENSE).
+
+The sticker pictures in `scripts/stickers` are [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, also MIT. The photographs in `scripts/photos` are from Unsplash and stay under the [Unsplash licence](https://unsplash.com/license).
+
+## 🙏 Credits
 
 Inspired by [telegramtui](https://github.com/k4dy/telegramtui). No code is shared.
