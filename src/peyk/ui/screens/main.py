@@ -624,6 +624,9 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
             event.prevent_default()
             self.do_copy()
             return
+        # "?" finds messages until you are writing; then it is a question mark.
+        if self.writing and len(key) == 1 and key.isprintable():
+            return
         action = action_for(event, self._keys)
         if len(key) == 1 and key in "0123456789":
             event.stop()

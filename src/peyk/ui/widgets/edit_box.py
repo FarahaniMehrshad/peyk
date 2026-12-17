@@ -17,6 +17,7 @@ from peyk.text.bidi import VisualLine
 from peyk.text.editor import Editor
 from peyk.text.layout_keys import to_us_key
 from peyk.text.sanitize import sanitize, sanitize_line
+from peyk.ui.keymap import typing_character
 from peyk.ui.widgets.strips import FadesEmoji, Row, TextOptions, ink
 
 # Enter sends; Windows Terminal reports Ctrl+Enter as Ctrl+J.
@@ -332,8 +333,11 @@ class EditBox(FadesEmoji, can_focus=True):
         if key.startswith(("alt+", "ctrl+")):
             return False
         # Not `isprintable`: that would refuse ZWNJ, which Persian needs.
+        # Shift+/ can arrive as shift+slash with no character; it is still "?".
         if not char or category(char[0]) in ("Cc", "Cs"):
-            return False
+            char = typing_character(key)
+            if not char or category(char[0]) in ("Cc", "Cs"):
+                return False
         char = sanitize(char)
         now = monotonic()
         if now - self._typed_at > MAP_SECONDS:

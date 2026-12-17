@@ -20,6 +20,8 @@ SCAN_TO_US: dict[int, tuple[str, str]] = {
     for first, (lower, upper) in _ROWS.items()
     for i, (plain, shifted) in enumerate(zip(lower, upper, strict=True))
 }
+# What Shift produces on a US keyboard: "/" -> "?", "j" -> "J".
+US_SHIFT: dict[str, str] = {plain: shifted for plain, shifted in SCAN_TO_US.values()}
 
 
 def to_us_key(char: str) -> str:
