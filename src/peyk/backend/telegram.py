@@ -1131,6 +1131,58 @@ class TelegramBackend:
                 return  # already gone
             raise
 
+    async def clear_chat(self, chat_id: int, up_to: int, for_everyone: bool) -> None:
+        # max_id 0 removes the dialog. A real id only deletes messages and leaves the chat.
+        if up_to <= 0:
+            raise BackendError(ErrorKind.REFUSED, "This chat has no messages to delete.")
+        if is_channel_id(chat_id):
+            if for_everyone:
+                await self._wipe_channel(chat_id, up_to)
+            await self.leave(chat_id)
+            return
+        if chat_id < 0:
+            await self._leave_basic_group(chat_id, for_everyone)
+        await self._delete_dialog(chat_id, for_everyone)
+
+    async def _wipe_channel(self, chat_id: int, up_to: int) -> None:
+        """Erase a channel's history for everyone, when Telegram allows it."""
+        request = functions.channels.DeleteHistoryRequest(
+            await self._peer(chat_id), up_to, for_everyone=True
+        )
+        try:
+            await self._call(self._need_client()(request))
+        except BackendError as error:
+            # A member cannot erase the channel. Leaving still removes it for us.
+            if error.kind is not ErrorKind.REFUSED:
+                raise
+
+    async def _leave_basic_group(self, chat_id: int, for_everyone: bool) -> None:
+        request = functions.messages.DeleteChatUserRequest(
+            -chat_id,
+            types.InputUserSelf(),
+            revoke_history=True if for_everyone else None,
+        )
+        try:
+            await self._call(self._need_client()(request))
+        except BackendError as error:
+            cause = error.__cause__
+            if isinstance(cause, (errors.UserNotParticipantError, errors.UserCreatorError)):
+                return  # already gone, or the owner, who still loses the dialog below
+            raise
+
+    async def _delete_dialog(self, chat_id: int, for_everyone: bool) -> None:
+        request = functions.messages.DeleteHistoryRequest(
+            await self._peer(chat_id), 0, revoke=True if for_everyone else None
+        )
+        client = self._need_client()
+        # Telegram deletes one slice and reports what is left.
+        for _ in range(100):
+            result = await self._call(client(request))
+            if getattr(result, "offset", 0) <= 0:
+                break
+        else:
+            raise BackendError(ErrorKind.OTHER, "Telegram did not finish deleting this chat.")
+
     # -- stickers and GIFs ---------------------------------------------------
 
     async def sticker_packs(self) -> list[StickerPack]:

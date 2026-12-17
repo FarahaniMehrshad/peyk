@@ -55,6 +55,7 @@ COMMANDS = (
     Command("close", "close_tab", "close this tab", ("x",)),
     Command("only", "close_others", "close the other tabs"),
     Command("logout", "logout", "log out of Telegram"),
+    Command("sweep", "sweep", "delete chats quiet for 1, 2, 3 or N years", free=True),
 )
 
 

@@ -353,6 +353,10 @@ class Backend(Protocol):
         """Leave a group or channel. The chat is gone from this account."""
         ...
 
+    async def clear_chat(self, chat_id: int, up_to: int, for_everyone: bool) -> None:
+        """Delete the conversation, not only its messages. A group or channel is left."""
+        ...
+
     async def resolve_link(self, link: ChatLink) -> Chat:
         """Resolve a Telegram chat without joining it."""
         ...

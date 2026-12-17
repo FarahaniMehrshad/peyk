@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import secrets
 import time
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from textual import on
@@ -12,15 +14,18 @@ from textual import on
 from peyk.backend.base import (
     BackendError,
     ChatFlags,
+    ErrorKind,
     Event,
     InboxRead,
     MessageAdded,
     MessagesPinned,
     PinsChanged,
 )
+from peyk.keys import hints
 from peyk.models import FOREVER, Chat, Kind, Message, State
+from peyk.sweep import quiet_chats
 from peyk.text import format as fmt
-from peyk.ui.screens.confirm import Answer, ChoiceScreen, ConfirmScreen
+from peyk.ui.screens.confirm import Answer, ChoiceScreen, ConfirmScreen, YearsScreen
 from peyk.ui.screens.finder import ChatFinder
 from peyk.ui.screens.profile import ProfileScreen
 from peyk.ui.widgets.pin_bar import PinBar
@@ -295,6 +300,10 @@ class Managing(_Base):
             self._flash(f"Not left. {error.message}")
             return
         title = chat.title
+        self._forget_chat(chat_id)
+        self._flash(f"Left {title}.")
+
+    def _forget_chat(self, chat_id: int) -> None:
         self._drafts.pop(chat_id, None)
         if self._alerts:
             self._alerts.forget(chat_id)
@@ -303,7 +312,141 @@ class Managing(_Base):
             self._close_tab(chat_id)
         else:
             self._redraw_chats()
-        self._flash(f"Left {title}.")
+
+    def do_sweep(self, years: str = "") -> None:
+        """Delete chats whose last message is more than some years old."""
+        if years:
+            if not years.isdigit() or int(years) < 1:
+                self._flash("Give a number of years, such as :sweep 4.")
+                return
+            self._ask_who_forgets(int(years))
+            return
+        answers = [
+            Answer("1", "more than 1 year", "1"),
+            Answer("2", "more than 2 years", "2"),
+            Answer("3", "more than 3 years", "3"),
+            Answer("c", "a number of years", "custom"),
+        ]
+
+        def answered(value: str | None) -> None:
+            if value == "custom":
+                self.call_later(self._ask_years)
+            elif value:
+                self.call_later(self._ask_who_forgets, int(value))
+
+        question = "Delete chats whose last message is older than"
+        self.app.push_screen(ChoiceScreen(question, answers, stacked=True), answered)
+
+    def _ask_years(self) -> None:
+        def answered(years: int | None) -> None:
+            if years:
+                self.call_later(self._ask_who_forgets, years)
+
+        self.app.push_screen(YearsScreen(self._options), answered)
+
+    def _quiet(self, years: int) -> list[Chat]:
+        return quiet_chats(self.store.chats.values(), years, datetime.now().astimezone())
+
+    def _ask_who_forgets(self, years: int) -> None:
+        found = self._quiet(years)
+        if not found:
+            self._flash(f"No chat has been quiet for {self._span(years)}.")
+            return
+        answers = [
+            Answer("m", "only for me", "me"),
+            Answer("y", "for everyone", "everyone"),
+        ]
+
+        def answered(value: str | None) -> None:
+            if value:
+                self.call_later(self._confirm_sweep, years, value == "everyone")
+
+        span = self._span(years)
+        self.app.push_screen(
+            ChoiceScreen(f"Delete chats quiet for more than {span}", answers, stacked=True),
+            answered,
+        )
+
+    def _confirm_sweep(self, years: int, for_everyone: bool) -> None:
+        found = self._quiet(years)
+        if not found:
+            self._flash(f"No chat has been quiet for {self._span(years)}.")
+            return
+        who = "for everyone" if for_everyone else "only for you"
+        noun = "chat" if len(found) == 1 else "chats"
+        lines = tuple(
+            f"{chat.title}  {fmt.list_date(chat.last.date)}" for chat in found if chat.last
+        )
+        leaves = any(chat.kind in (Kind.GROUP, Kind.CHANNEL) for chat in found)
+        question = f"Delete {len(found)} {noun} {who}?"
+        if leaves:
+            question += " Groups and channels are left too."
+
+        def answered(yes: bool | None) -> None:
+            if yes:
+                ids = [chat.id for chat in found]
+                self.run_worker(self._sweep(ids, for_everyone), group="sweep")
+
+        screen = ConfirmScreen(
+            question,
+            "delete",
+            options=self._options,
+            lines=lines,
+            keys=self._keys,
+            scroll=hints(self._keys, ("down up", "scroll"), ("page_down page_up", "a page")),
+        )
+        self.app.push_screen(screen, answered)
+
+    async def _sweep(self, chat_ids: list[int], for_everyone: bool) -> None:
+        self._flash("Deleting..." if len(chat_ids) == 1 else f"Deleting {len(chat_ids)} chats...")
+        done = 0
+        missed = 0
+        failed = ""
+        for index, chat_id in enumerate(chat_ids):
+            chat = self.store.chats.get(chat_id)
+            if chat is None or chat.last is None:
+                continue
+            error = await self._clear_one(chat_id, chat.last.id, for_everyone)
+            if error is None:
+                self._forget_chat(chat_id)
+                done += 1
+                continue
+            failed = error.message
+            missed += 1
+            if error.kind is ErrorKind.FLOOD:
+                missed += len(chat_ids) - index - 1
+                break
+        if done and not missed:
+            self._flash("Deleted 1 chat." if done == 1 else f"Deleted {done} chats.")
+        elif done:
+            left = "1 is" if missed == 1 else f"{missed} are"
+            self._flash(f"Deleted {done}. {left} still there. {failed}")
+        else:
+            self._flash(f"Not deleted. {failed}")
+
+    async def _clear_one(self, chat_id: int, up_to: int, for_everyone: bool) -> BackendError | None:
+        """None when the conversation is gone."""
+        try:
+            await self._backend.clear_chat(chat_id, up_to, for_everyone)
+        except BackendError as error:
+            if not await self._wait_out(error):
+                return error
+            try:
+                await self._backend.clear_chat(chat_id, up_to, for_everyone)
+            except BackendError as again:
+                return again
+        return None
+
+    async def _wait_out(self, error: BackendError) -> bool:
+        if error.kind is not ErrorKind.FLOOD or not error.retry_after or error.retry_after > 180:
+            return False
+        self._flash(f"Telegram asks for {error.retry_after}s. Then the rest.")
+        await asyncio.sleep(error.retry_after)
+        return True
+
+    @staticmethod
+    def _span(years: int) -> str:
+        return "1 year" if years == 1 else f"{years} years"
 
     async def _manage(self, chat_id: int, what: str) -> None:
         chat = self.store.chats.get(chat_id)

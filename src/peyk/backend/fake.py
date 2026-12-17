@@ -588,6 +588,9 @@ class FakeBackend:
     async def leave(self, chat_id: int) -> None:
         await self._step("leave", str(chat_id))
 
+    async def clear_chat(self, chat_id: int, up_to: int, for_everyone: bool) -> None:
+        await self._step("clear_chat", f"{chat_id}:{up_to}:{for_everyone}")
+
     # -- searching
 
     async def resolve_link(self, link: ChatLink) -> Chat:
