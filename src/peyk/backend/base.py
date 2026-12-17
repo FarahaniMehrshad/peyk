@@ -349,6 +349,10 @@ class Backend(Protocol):
 
     async def mark_unread(self, chat_id: int, unread: bool) -> None: ...
 
+    async def leave(self, chat_id: int) -> None:
+        """Leave a group or channel. The chat is gone from this account."""
+        ...
+
     async def resolve_link(self, link: ChatLink) -> Chat:
         """Resolve a Telegram chat without joining it."""
         ...

@@ -133,7 +133,7 @@ command bar, where typing shows what there is.
 | `u` | go to the message the selected reply answers |
 | `Ctrl+O` | back to where you were before going to a reply, a pinned message or a search result |
 | `P` | go to the pinned message; again for older ones |
-| `c` | mute, archive, pin or mark the chat |
+| `c` | mute, archive, pin, mark or leave the chat |
 | `I` or `:profile` | view the selected chat's profile. Use `:sender` for the author of a selected message |
 | `y` in a profile | copy the primary `@username` when available |
 | `o` `p` `m` `a` | open the file or link, show the picture, shared media, send a file |

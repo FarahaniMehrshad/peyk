@@ -200,6 +200,13 @@ class Store:
         for chat_id in [c for c in self.chats if c not in seen]:
             del self.chats[chat_id]
 
+    def drop(self, chat_id: int) -> None:
+        """Forget a chat that was left, and everything kept about it."""
+        self.chats.pop(chat_id, None)
+        self.histories.pop(chat_id, None)
+        self.pins.pop(chat_id, None)
+        self._typing.pop(chat_id, None)
+
     def set_last(self, chat_id: int, message: Message | None) -> None:
         chat = self.chats.get(chat_id)
         if chat:

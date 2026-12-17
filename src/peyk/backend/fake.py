@@ -585,6 +585,9 @@ class FakeBackend:
         await self._step("mark_unread" if unread else "mark_not_unread", str(chat_id))
         self.chat_map[chat_id] = replace(self.chat_map[chat_id], marked_unread=unread)
 
+    async def leave(self, chat_id: int) -> None:
+        await self._step("leave", str(chat_id))
+
     # -- searching
 
     async def resolve_link(self, link: ChatLink) -> Chat:

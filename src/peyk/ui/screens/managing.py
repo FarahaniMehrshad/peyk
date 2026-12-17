@@ -20,7 +20,7 @@ from peyk.backend.base import (
 )
 from peyk.models import FOREVER, Chat, Kind, Message, State
 from peyk.text import format as fmt
-from peyk.ui.screens.confirm import Answer, ChoiceScreen
+from peyk.ui.screens.confirm import Answer, ChoiceScreen, ConfirmScreen
 from peyk.ui.screens.finder import ChatFinder
 from peyk.ui.screens.profile import ProfileScreen
 from peyk.ui.widgets.pin_bar import PinBar
@@ -247,6 +247,8 @@ class Managing(_Base):
             answers.append(Answer("r", "mark as read", "read"))
         else:
             answers.append(Answer("u", "mark as unread", "unread"))
+        if chat.kind in (Kind.GROUP, Kind.CHANNEL):
+            answers.append(Answer("l", "leave", "leave"))
 
         def answered(value: str | None) -> None:
             if value == "profile":
@@ -255,6 +257,8 @@ class Managing(_Base):
                 self.call_later(self.do_sender_profile)
             elif value == "mute":
                 self.call_later(self._ask_how_long, chat.id)
+            elif value == "leave":
+                self.call_later(self._ask_leave, chat.id)
             elif value:
                 self.run_worker(self._manage(chat.id, value), group="manage")
 
@@ -269,6 +273,37 @@ class Managing(_Base):
         chat = self.store.chats.get(chat_id)
         title = f"Mute {chat.title}" if chat else "Mute"
         self.app.push_screen(ChoiceScreen(title, list(MUTE_FOR), stacked=True), answered)
+
+    def _ask_leave(self, chat_id: int) -> None:
+        chat = self.store.chats.get(chat_id)
+        if chat is None:
+            return
+
+        def answered(yes: bool | None) -> None:
+            if yes:
+                self.run_worker(self._leave(chat_id), group="manage")
+
+        self.app.push_screen(ConfirmScreen(f"Leave {chat.title}?", "leave"), answered)
+
+    async def _leave(self, chat_id: int) -> None:
+        chat = self.store.chats.get(chat_id)
+        if chat is None:
+            return
+        try:
+            await self._backend.leave(chat_id)
+        except BackendError as error:
+            self._flash(f"Not left. {error.message}")
+            return
+        title = chat.title
+        self._drafts.pop(chat_id, None)
+        if self._alerts:
+            self._alerts.forget(chat_id)
+        self.store.drop(chat_id)
+        if chat_id in self.open_chats:
+            self._close_tab(chat_id)
+        else:
+            self._redraw_chats()
+        self._flash(f"Left {title}.")
 
     async def _manage(self, chat_id: int, what: str) -> None:
         chat = self.store.chats.get(chat_id)

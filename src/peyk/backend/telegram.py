@@ -67,6 +67,7 @@ from peyk.models import (
     User,
     VoiceNote,
 )
+from peyk.store import is_channel_id
 from peyk.text import markup
 from peyk.text.sanitize import sanitize, sanitize_line
 from peyk.text.telegram_links import ChatLink
@@ -158,6 +159,7 @@ _REFUSALS: dict[type, str] = {
         "You have pinned as many chats as Telegram allows. Unpin one first."
     ),
     errors.PinRestrictedError: "You are not allowed to pin messages here.",
+    errors.UserCreatorError: "Make someone else the owner before you leave.",
 }
 # Codes that Telethon has no class for.
 _REFUSAL_CODES: dict[str, str] = {
@@ -1113,6 +1115,21 @@ class TelegramBackend:
         dialog = types.InputDialogPeer(await self._peer(chat_id))
         request = functions.messages.MarkDialogUnreadRequest(dialog, unread=unread or None)
         await self._call(self._need_client()(request))
+
+    async def leave(self, chat_id: int) -> None:
+        if chat_id > 0:
+            raise BackendError(ErrorKind.REFUSED, "You can only leave a group or a channel.")
+        client = self._need_client()
+        if is_channel_id(chat_id):
+            request = functions.channels.LeaveChannelRequest(await self._peer(chat_id))
+        else:
+            request = functions.messages.DeleteChatUserRequest(-chat_id, types.InputUserSelf())
+        try:
+            await self._call(client(request))
+        except BackendError as error:
+            if isinstance(error.__cause__, errors.UserNotParticipantError):
+                return  # already gone
+            raise
 
     # -- stickers and GIFs ---------------------------------------------------
 

@@ -354,6 +354,47 @@ async def test_failures_are_said():
         assert d.screen.store.chats[sample.SARA].muted_until == 0
 
 
+@pytest.mark.parametrize(
+    ("chat_id", "title"),
+    [(sample.GROUP, "Peyk Developers"), (sample.NEWS, "Peyk News")],
+)
+async def test_leaving_a_group_or_channel_asks_first(chat_id, title):
+    async with run() as d:
+        await d.open(chat_id)
+        await d.press("c", "l")
+        assert f"Leave {title}?" in d.text()
+        await d.press("n")
+        assert calls(d, "leave") == []
+        assert chat_id in d.screen.store.chats
+        await d.press("c", "l", "escape")
+        assert calls(d, "leave") == []
+        await d.press("c", "l", "y")
+        assert calls(d, "leave") == [str(chat_id)]
+        assert chat_id not in d.screen.store.chats
+        assert chat_id not in d.screen.open_chats
+        assert notice(d) == f"Left {title}."
+
+
+async def test_a_private_chat_has_no_leave():
+    async with run() as d:
+        await d.press("c")
+        assert "leave" not in menu_text(d)
+        await d.press("n")
+        await d.open(SAVED)
+        await d.press("c")
+        assert "leave" not in menu_text(d)
+
+
+async def test_leaving_can_be_refused():
+    async with run() as d:
+        d.backend.fail("leave", BackendError(ErrorKind.REFUSED, "Make someone else the owner "
+                                             "before you leave."))  # fmt: skip
+        await d.open(sample.GROUP)
+        await d.press("c", "l", "y")
+        assert notice(d) == "Not left. Make someone else the owner before you leave."
+        assert sample.GROUP in d.screen.store.chats
+
+
 async def test_keys_help_and_commands():
     keys = resolve({"forward": "ctrl+f", "pinned": "alt+p", "chat_menu": "C"})
     async with run(config=Config(keys=keys)) as d:
@@ -364,6 +405,6 @@ async def test_keys_help_and_commands():
         await d.press("escape", "f1")
         text = d.text()
         assert "Ctrl+F" in text and "forward the selected message" in text
-        assert "Alt+P" in text and "mute, archive, pin or mark the chat" in text
+        assert "Alt+P" in text and "mute, archive, pin, mark or leave the chat" in text
         await d.press("f1", ":", *"chat", "enter")
         assert "m: mute..." in menu_text(d)
