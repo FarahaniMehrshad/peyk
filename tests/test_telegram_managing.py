@@ -242,3 +242,53 @@ async def test_a_person_cannot_be_left(rig):
     backend, _client = rig
     with pytest.raises(BackendError, match="group or a channel"):
         await backend.leave(SARA)
+
+
+def history(offset: int):
+    return types.messages.AffectedHistory(pts=1, pts_count=1, offset=offset)
+
+
+async def test_clearing_a_private_chat_for_everyone_repeats_until_done(rig):
+    backend, client = rig
+    client.replies[m.DeleteHistoryRequest] = [history(5), history(0)]
+    await backend.clear_chat(SARA, 9, True)
+    requests = asked(client, m.DeleteHistoryRequest)
+    assert len(requests) == 2
+    assert all(request.max_id == 0 and request.revoke is True for request in requests)
+    assert asked(client, m.DeleteChatUserRequest) == []
+
+
+async def test_clearing_a_channel_only_for_me_leaves_it(rig):
+    backend, client = rig
+    client.replies[functions.channels.LeaveChannelRequest] = True
+    await backend.clear_chat(CHANNEL, 9, False)
+    assert asked(client, functions.channels.DeleteHistoryRequest) == []
+    assert asked(client, functions.channels.LeaveChannelRequest)
+
+
+async def test_a_channel_is_left_when_its_history_cannot_be_wiped(rig):
+    backend, client = rig
+    client.replies[functions.channels.DeleteHistoryRequest] = errors.ChatAdminRequiredError(None)
+    client.replies[functions.channels.LeaveChannelRequest] = True
+    await backend.clear_chat(CHANNEL, 9, True)
+    assert asked(client, functions.channels.LeaveChannelRequest)
+
+
+async def test_clearing_a_basic_group_leaves_it(rig):
+    backend, client = rig
+    client.replies[m.DeleteHistoryRequest] = history(0)
+    client.replies[m.DeleteChatUserRequest] = True
+    await backend.clear_chat(GROUP, 4, False)
+    (request,) = asked(client, m.DeleteHistoryRequest)
+    assert request.max_id == 0 and request.revoke is None
+    (left,) = asked(client, m.DeleteChatUserRequest)
+    assert left.chat_id == 40 and left.revoke_history is None
+
+
+async def test_an_owner_still_loses_the_dialog(rig):
+    backend, client = rig
+    client.replies[m.DeleteChatUserRequest] = errors.UserCreatorError(None)
+    client.replies[m.DeleteHistoryRequest] = history(0)
+    await backend.clear_chat(GROUP, 4, False)
+    (request,) = asked(client, m.DeleteHistoryRequest)
+    assert request.max_id == 0

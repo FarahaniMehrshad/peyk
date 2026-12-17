@@ -111,7 +111,9 @@ Your settings and login stay (see [Where things are](#where-things-are)), so log
 `j` and `k` move through the chats, `Enter` opens one, `i` starts writing and `Enter` sends.
 `Esc` stops writing, `h` goes back to the list, `q` quits. In a chat, `j` and `k` select a message
 to reply to (`r`), react to (`+`), open (`o`) and so on. `F1` lists every key, and `:` opens the
-command bar, where typing shows what there is.
+command bar, where typing shows what there is. `:sweep` deletes chats whose last message
+is more than 1, 2 or 3 years old, or `:sweep 4` for another number of years. It asks
+whether to delete them only for you or for everyone, and leaves groups and channels too.
 
 | Key | Action |
 |---|---|

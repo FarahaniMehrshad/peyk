@@ -59,7 +59,7 @@ ChoiceScreen, ReactionPicker, RecordScreen, ThemePicker {
 }
 
 /* Colours of the terminal cannot be mixed with others. */
-ProfileScreen:ansi, ChoiceScreen:ansi, ReactionPicker:ansi, Finder:ansi, HelpScreen:ansi, FilePicker:ansi, CommandScreen:ansi,
+ProfileScreen:ansi, ChoiceScreen:ansi, YearsScreen:ansi, ReactionPicker:ansi, Finder:ansi, HelpScreen:ansi, FilePicker:ansi, CommandScreen:ansi,
 StickerPicker:ansi, RecordScreen:ansi, ThemePicker:ansi, ButtonPicker:ansi, MediaBrowser:ansi {
     background: transparent;
 }
@@ -75,6 +75,17 @@ StickerPicker:ansi, RecordScreen:ansi, ThemePicker:ansi, ButtonPicker:ansi, Medi
     height: auto;
     max-height: 20;
     margin: 1 0;
+}
+
+#confirm-list {
+    height: auto;
+    max-height: 14;
+    margin-top: 1;
+}
+
+#confirm-list BidiLabel {
+    height: auto;
+    width: 100%;
 }
 
 .theme-row {
