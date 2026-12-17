@@ -367,6 +367,7 @@ class Writing(_Base):
             self.conversation.pending = self.outbox.waiting(chat_id)
         if message:
             self._event(MessageAdded(message))
+            self._acknowledge(message.chat_id)
         elif chat_id == self.active:
             # An earlier attempt had arrived after all: fetch it.
             self.run_worker(self._open_history(chat_id), group=f"open-{chat_id}", exclusive=True)

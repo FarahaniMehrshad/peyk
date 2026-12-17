@@ -56,6 +56,8 @@ COMMANDS = (
     Command("only", "close_others", "close the other tabs"),
     Command("logout", "logout", "log out of Telegram"),
     Command("sweep", "sweep", "delete chats quiet for 1, 2, 3 or N years", free=True),
+    Command("ghost", "ghost", "read without receipts; sending sends the ones you saw",
+            choices=("on", "off")),  # fmt: skip
 )
 
 

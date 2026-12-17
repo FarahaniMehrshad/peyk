@@ -85,8 +85,9 @@ def test_the_template_is_all_defaults():
 
 def test_old_files_without_the_new_settings_still_work():
     parsed = config.parse("[notifications]\nenabled = true\nshow_content = true\n\n[keys]\n")
-    assert parsed == Config() and parsed.show_typing
+    assert parsed == Config() and parsed.show_typing and not parsed.ghost
     assert not config.parse("[privacy]\ntyping = false").show_typing
+    assert config.parse("[privacy]\nghost = true").ghost
 
 
 @pytest.mark.parametrize(("key", "shown"), [
