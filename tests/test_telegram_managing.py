@@ -8,7 +8,7 @@ from telethon import errors, functions, types
 
 from peyk.backend.base import BackendError, MessagesPinned
 from peyk.models import FOREVER
-from test_telegram_writing import CHANNEL, DATE, ME, SARA, message, page, rig, updates
+from test_telegram_writing import CHANNEL, DATE, GROUP, ME, SARA, message, page, rig, updates
 
 __all__ = ["rig"]
 m = functions.messages
@@ -205,3 +205,40 @@ async def test_marking_unread(rig, unread, flag):
     await backend.mark_unread(SARA, unread)
     (request,) = asked(client, m.MarkDialogUnreadRequest)
     assert request.unread is flag
+
+
+async def test_leaving_a_channel(rig):
+    backend, client = rig
+    client.replies[functions.channels.LeaveChannelRequest] = True
+    await backend.leave(CHANNEL)
+    (request,) = asked(client, functions.channels.LeaveChannelRequest)
+    assert isinstance(request.channel, types.InputChannel)
+    assert request.channel.channel_id == 30
+
+
+async def test_leaving_a_basic_group(rig):
+    backend, client = rig
+    client.replies[m.DeleteChatUserRequest] = True
+    await backend.leave(GROUP)
+    (request,) = asked(client, m.DeleteChatUserRequest)
+    assert request.chat_id == 40
+    assert isinstance(request.user_id, types.InputUserSelf)
+
+
+async def test_leaving_when_already_gone(rig):
+    backend, client = rig
+    client.replies[functions.channels.LeaveChannelRequest] = errors.UserNotParticipantError(None)
+    await backend.leave(CHANNEL)
+
+
+async def test_the_owner_cannot_leave(rig):
+    backend, client = rig
+    client.replies[functions.channels.LeaveChannelRequest] = errors.UserCreatorError(None)
+    with pytest.raises(BackendError, match="owner"):
+        await backend.leave(CHANNEL)
+
+
+async def test_a_person_cannot_be_left(rig):
+    backend, _client = rig
+    with pytest.raises(BackendError, match="group or a channel"):
+        await backend.leave(SARA)

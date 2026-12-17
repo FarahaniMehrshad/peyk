@@ -39,7 +39,7 @@ COMMANDS = (
     Command("forward", "forward", "forward the selected message"),
     Command("pin", "pin", "pin the selected message"),
     Command("unpin", "unpin", "unpin the selected or shown message"),
-    Command("chat", "chat_menu", "mute, archive, pin or mark the chat"),
+    Command("chat", "chat_menu", "mute, archive, pin, mark or leave the chat"),
     Command("profile", "profile", "view the selected chat's profile"),
     Command("sender", "sender_profile", "view the selected message's sender"),
     Command("sticker", "stickers", "send a sticker"),
