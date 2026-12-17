@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 from telethon import errors, functions, types
@@ -338,6 +339,44 @@ def with_client(home, client):
     backend = TelegramBackend(home.session, 1, "h", client_factory=lambda *a: client)
     backend._client = client
     return backend
+
+
+async def test_user_profile(home):
+    client = StubClient()
+    user = types.User(
+        42, first_name="Sam", username="sam", phone="12345", verified=True,
+        usernames=[types.Username("second", active=True), types.Username("old", active=False)],
+    )
+    client.replies[functions.users.GetFullUserRequest] = SimpleNamespace(
+        full_user=SimpleNamespace(about="Hello\nthere"), users=[user], chats=[]
+    )
+    profile = await with_client(home, client).profile(42)
+    assert profile.name == "Sam" and profile.about == "Hello\nthere"
+    assert profile.usernames == ("sam", "second")
+    assert profile.phone == "12345" and profile.verified
+
+
+@pytest.mark.parametrize("channel", [True, False])
+async def test_chat_profile(home, channel):
+    client = StubClient()
+    photo = types.ChatPhotoEmpty()
+    if channel:
+        entity = types.Channel(42, "Updates", photo, datetime.now(UTC), broadcast=True)
+        request = functions.channels.GetFullChannelRequest
+        peer_id = -1000000000042
+    else:
+        entity = types.Chat(42, "Updates", photo, 56, datetime.now(UTC), 1)
+        request = functions.messages.GetFullChatRequest
+        peer_id = -42
+    client.replies[request] = SimpleNamespace(
+        full_chat=SimpleNamespace(about="News", participants_count=56 if channel else None),
+        users=[types.User(42)], chats=[entity],
+    )
+    profile = await with_client(home, client).profile(peer_id)
+    assert profile.name == "Updates" and profile.members == 56
+    assert profile.kind.value == ("channel" if channel else "group")
+    if not channel:
+        assert client.requests[0].chat_id == 42
 
 
 async def test_resolve_link_uses_the_exact_peer(home):

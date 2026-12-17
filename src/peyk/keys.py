@@ -33,6 +33,7 @@ DEFAULT_KEYS: dict[str, str] = {
     "comments": "t",
     "back": "ctrl+o",
     "chat_menu": "c",
+    "profile": "I",
     "open_media": "o",
     "preview": "p",
     "shared_media": "m",

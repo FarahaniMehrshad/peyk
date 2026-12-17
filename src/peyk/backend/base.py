@@ -15,6 +15,7 @@ from peyk.models import (
     Found,
     Media,
     Message,
+    Profile,
     Reaction,
     ReactionMenu,
     Span,
@@ -241,6 +242,8 @@ class Backend(Protocol):
     async def picture(self, chat_id: int, message_id: int, side: int) -> bytes | None:
         """The picture in a message, about `side` pixels or the largest there is."""
         ...
+
+    async def profile(self, peer_id: int) -> Profile: ...
 
     async def profile_picture(self, peer_id: int, side: int) -> bytes | None:
         """The profile photo of a user, group or channel, about `side` pixels.

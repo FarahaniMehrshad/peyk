@@ -37,6 +37,7 @@ from peyk.models import (
     Kind,
     Media,
     Message,
+    Profile,
     Reaction,
     ReactionMenu,
     Reply,
@@ -370,6 +371,24 @@ class FakeBackend:
         media, data = self._content(chat_id, message_id)
         return data if media.kind == "photo" else sample_files.picture(media)
 
+    async def profile(self, peer_id: int) -> Profile:
+        await self._step("profile", str(peer_id))
+        chat = self.chat_map.get(peer_id)
+        if chat is None:
+            chat = next((c for c in self.strangers if c.id == peer_id), None)
+        if chat:
+            if peer_id == sample.NEWS:
+                return Profile(chat.title, chat.kind, "News about Peyk", ("peyk_news",), 1200)
+            if peer_id == sample.GROUP:
+                return Profile(chat.title, chat.kind, "See https://t.me/peyk_news", members=4)
+            names = (chat.username,) if chat.username else ()
+            return Profile(chat.title, chat.kind, usernames=names)
+        for messages in self.messages.values():
+            for message in messages:
+                if message.sender_id == peer_id:
+                    return Profile(message.sender, Kind.USER)
+        raise BackendError(ErrorKind.REFUSED, "This profile is unavailable.")
+
     async def profile_picture(self, peer_id: int, side: int) -> bytes | None:
         await self._step("profile_picture", f"{peer_id}:{side}")
         return sample_files.avatar(peer_id)
@@ -570,6 +589,8 @@ class FakeBackend:
 
     async def resolve_link(self, link: ChatLink) -> Chat:
         await self._step("resolve_link", link.username)
+        if link.username.lower() == "peyk_news":
+            return self.chat_map[sample.NEWS]
         for chat in [*self.chat_map.values(), *self.strangers]:
             if link.username and chat.username.lower() == link.username.lower():
                 return chat

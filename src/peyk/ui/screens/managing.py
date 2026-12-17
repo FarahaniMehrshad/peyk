@@ -22,6 +22,7 @@ from peyk.models import FOREVER, Chat, Kind, Message, State
 from peyk.text import format as fmt
 from peyk.ui.screens.confirm import Answer, ChoiceScreen
 from peyk.ui.screens.finder import ChatFinder
+from peyk.ui.screens.profile import ProfileScreen
 from peyk.ui.widgets.pin_bar import PinBar
 
 if TYPE_CHECKING:
@@ -207,6 +208,26 @@ class Managing(_Base):
 
     # -- managing chats -------------------------------------------------------
 
+    def do_profile(self) -> None:
+        peer_id = self.active if self.in_chat else self.chat_list.selected
+        if peer_id is None:
+            self._flash("Choose a chat first.")
+            return
+        self._show_profile(peer_id, self.store.chats[peer_id].title)
+
+    def do_sender_profile(self) -> None:
+        message = self.conversation.selected_message if self.in_chat else None
+        if not message or not message.sender_id:
+            self._flash("Select a message with a visible sender first.")
+            return
+        self._show_profile(message.sender_id, message.sender)
+
+    def _show_profile(self, peer_id: int, title: str) -> None:
+        screen = ProfileScreen(
+            self._backend, peer_id, title, self._options, self._keys, self.gallery
+        )
+        self.app.push_screen(screen, lambda url: self._start_link(url) if url else None)
+
     def do_chat_menu(self) -> None:
         chat_id = self.active if self.in_chat else self.chat_list.selected
         chat = self.store.chats.get(chat_id) if chat_id is not None else None
@@ -215,6 +236,9 @@ class Managing(_Base):
             return
         muted = chat.muted(time.time())
         answers = [Answer("m", "unmute", "unmute") if muted else Answer("m", "mute...", "mute")]
+        answers.append(Answer("i", "profile", "profile"))
+        if self.in_chat and self.conversation.selected_message:
+            answers.append(Answer("s", "sender profile", "sender"))
         if chat.kind is not Kind.SAVED:
             archive = "move out of the archive" if chat.archived else "archive"
             answers.append(Answer("a", archive, "archive"))
@@ -225,7 +249,11 @@ class Managing(_Base):
             answers.append(Answer("u", "mark as unread", "unread"))
 
         def answered(value: str | None) -> None:
-            if value == "mute":
+            if value == "profile":
+                self.call_later(self.do_profile)
+            elif value == "sender":
+                self.call_later(self.do_sender_profile)
+            elif value == "mute":
                 self.call_later(self._ask_how_long, chat.id)
             elif value:
                 self.run_worker(self._manage(chat.id, value), group="manage")
