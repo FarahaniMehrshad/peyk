@@ -1207,7 +1207,14 @@ class TelegramBackend:
                 title = sanitize_line(result.title)
                 raise BackendError(ErrorKind.REFUSED, f"Join {title} to view its messages.")
         elif link.channel_id:
-            entity = await self._call(client.get_entity(types.PeerChannel(link.channel_id)))
+            try:
+                entity = await self._call(client.get_entity(types.PeerChannel(link.channel_id)))
+            except BackendError as error:
+                if isinstance(error.__cause__, ValueError):
+                    raise BackendError(
+                        ErrorKind.REFUSED, "You have no access to this chat."
+                    ) from error
+                raise
         else:
             request = functions.contacts.ResolveUsernameRequest(link.username)
             result = await self._call(client(request))
