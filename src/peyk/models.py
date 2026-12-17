@@ -26,6 +26,17 @@ class Kind(Enum):
 
 
 @dataclass(frozen=True, slots=True)
+class Profile:
+    name: str
+    kind: Kind
+    about: str = ""
+    usernames: tuple[str, ...] = ()
+    members: int | None = None
+    phone: str = ""
+    verified: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Span:
     """A styled slice of a message's text, in characters."""
 

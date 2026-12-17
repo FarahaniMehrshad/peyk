@@ -58,6 +58,7 @@ from peyk.models import (
     Kind,
     Media,
     Message,
+    Profile,
     Reaction,
     ReactionChoice,
     ReactionMenu,
@@ -67,7 +68,7 @@ from peyk.models import (
     VoiceNote,
 )
 from peyk.text import markup
-from peyk.text.sanitize import sanitize_line
+from peyk.text.sanitize import sanitize, sanitize_line
 from peyk.text.telegram_links import ChatLink
 
 log = logging.getLogger(__name__)
@@ -922,6 +923,41 @@ class TelegramBackend:
             return await self._picture_of(raw, raw.photo, raw.document, raw.file, side, tick)
 
         return await self._transfer(chat_id, message_id, fetch, lambda done, total: None)
+
+    async def profile(self, peer_id: int) -> Profile:
+        client = self._need_client()
+        raw_id, peer_type = utils.resolve_id(peer_id)
+        if peer_type is types.PeerUser:
+            request = functions.users.GetFullUserRequest(peer_id)
+        elif peer_type is types.PeerChannel:
+            request = functions.channels.GetFullChannelRequest(peer_id)
+        else:
+            request = functions.messages.GetFullChatRequest(raw_id)
+        result = await self._call(client(request))
+        full = result.full_user if peer_type is types.PeerUser else result.full_chat
+        entity = next(
+            (e for e in (*result.users, *result.chats) if utils.get_peer_id(e) == peer_id),
+            None,
+        )
+        kind = convert.kind_of(entity, self._me)
+        if kind is None:
+            raise BackendError(ErrorKind.REFUSED, "This profile is unavailable.")
+        names = [convert.username_of(entity)]
+        for alias in getattr(entity, "usernames", None) or ():
+            if alias.active and alias.username not in names:
+                names.append(sanitize_line(alias.username))
+        count = getattr(full, "participants_count", None)
+        if count is None:
+            count = getattr(entity, "participants_count", None)
+        return Profile(
+            name=convert.name_of(entity),
+            kind=kind,
+            about=sanitize(full.about or ""),
+            usernames=tuple(name for name in names if name),
+            members=count,
+            phone=sanitize_line(getattr(entity, "phone", None) or ""),
+            verified=bool(getattr(entity, "verified", False)),
+        )
 
     async def profile_picture(self, peer_id: int, side: int) -> bytes | None:
         client = self._need_client()

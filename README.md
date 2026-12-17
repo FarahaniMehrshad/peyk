@@ -134,6 +134,8 @@ command bar, where typing shows what there is.
 | `Ctrl+O` | back to where you were before going to a reply, a pinned message or a search result |
 | `P` | go to the pinned message; again for older ones |
 | `c` | mute, archive, pin or mark the chat |
+| `I` or `:profile` | view the selected chat's profile. Use `:sender` for the author of a selected message |
+| `y` in a profile | copy the primary `@username` when available |
 | `o` `p` `m` `a` | open the file or link, show the picture, shared media, send a file |
 | `s` `g` | send a sticker, a GIF |
 | `v` | record a voice message (`o` plays one) |
@@ -154,7 +156,7 @@ logout = ""          # no key
 
 The actions: `down` `up` `page_down` `page_up` `newest` `focus_list` `focus_chat` `open` `next_tab`
 `previous_tab` `close_tab` `close_others` `fullscreen` `deselect` `write` `reply` `edit` `delete`
-`copy` `react` `forward` `replied_to` `back` `pinned` `chat_menu` `open_media` `preview`
+`copy` `react` `forward` `replied_to` `back` `pinned` `chat_menu` `profile` `open_media` `preview`
 `shared_media` `attach` `stickers` `gifs` `voice` `find_chat` `find_message` `find_sender`
 `command` `help` `quit` `logout`. If two have the same key, or one is not a key, Peyk says so and
 does not start. Arrows, PgUp, PgDn, `Ctrl+D`, `Ctrl+U`, End and `Ctrl+Q` always work; digits are
