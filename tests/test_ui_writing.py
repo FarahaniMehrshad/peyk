@@ -15,6 +15,7 @@ from peyk.models import Kind, Message, Span, State, User
 from peyk.text.bidi import ZWNJ
 from peyk.ui.screens import main as main_module
 from peyk.ui.screens.confirm import ChoiceScreen
+from peyk.ui.screens.finder import MessageFinder
 from peyk.ui.screens.main import MainScreen
 from peyk.ui.screens.writing import deletions
 from peyk.ui.widgets.results import ResultList
@@ -243,6 +244,32 @@ async def test_clicking_the_box_starts_writing():
         await d.pilot.click("#compose")
         await d.settle()
         assert box(d).has_focus and d.screen.in_chat
+
+
+async def test_question_mark_is_typed_while_writing():
+    """? finds messages until you are writing. Then it is typed, even with no character attached."""
+    async with run() as d:
+        await d.open(sample.SARA)
+        await d.press("i")
+        for key, char in (
+            ("?", "?"),
+            ("question_mark", "?"),
+            ("question_mark", None),
+            ("shift+slash", None),
+            ("shift+question_mark", None),
+            ("shift+/", None),
+            ("arabic_question_mark", None),
+            ("shift+arabic_question_mark", None),
+            ("arabic_question_mark", "\u061f"),
+        ):
+            d.app.post_message(events.Key(key, char))
+        await d.settle()
+        assert isinstance(d.app.screen, MainScreen)
+        assert box(d).text == "??????؟؟؟" and box(d).has_focus
+        await d.press("escape")
+        d.app.post_message(events.Key("shift+slash", None))
+        await d.settle()
+        assert isinstance(d.app.screen, MessageFinder)
 
 
 async def test_keys_that_still_work_while_writing():

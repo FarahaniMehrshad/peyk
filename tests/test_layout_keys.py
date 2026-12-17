@@ -28,6 +28,24 @@ def test_ctrl_d_and_ctrl_u_are_always_page_keys():
     assert action_for(Key("ctrl+u", None), keys) == "page_up"
 
 
+def test_shifted_punctuation_is_the_character_it_types():
+    """Shift+/ is the find key, and also the question mark when a terminal omits the character."""
+    assert pressed(Key("question_mark", "?")) == "?"
+    assert pressed(Key("question_mark", None)) == "?"
+    assert pressed(Key("shift+slash", None)) == "?"
+    assert pressed(Key("shift+question_mark", None)) == "?"
+    assert pressed(Key("shift+/", None)) == "?"
+    assert pressed(Key("shift+semicolon", None)) == ":"
+    assert pressed(Key("shift+2", None)) == "@"
+    assert pressed(Key("shift+j", None)) == "J"
+    assert pressed(Key("shift+tab", None)) == "shift+tab"
+    assert pressed(Key("enter", None)) == "enter"
+    # Persian Shift+/ types ؟, and that key is still find-messages.
+    assert pressed(Key("arabic_question_mark", None)) == "?"
+    assert pressed(Key("shift+arabic_question_mark", None)) == "?"
+    assert pressed(Key("arabic_question_mark", "\u061f")) == "?"
+
+
 def test_modifier_keys_are_read_as_us_labels(monkeypatch):
     monkeypatch.setattr("peyk.ui.keymap.to_us_key", lambda c: {"ب": "f", "ع": "u"}.get(c, c))
     assert pressed(Key("alt+ب", "ب")) == "alt+f"
