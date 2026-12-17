@@ -16,6 +16,7 @@ from peyk.backend.base import BackendError
 from peyk.models import Attachment, Media, Message, Span, State
 from peyk.platform import clipboard, opener
 from peyk.platform.opener import CannotOpen
+from peyk.text.telegram_links import ChatLink, chat_link
 from peyk.ui.screens.confirm import Answer, ChoiceScreen
 from peyk.ui.screens.media_browser import MediaBrowser
 from peyk.ui.screens.picker import MAX_SIZE, FilePicker
@@ -47,7 +48,7 @@ def file_name(message: Message) -> str:
 
 
 def links(message: Message) -> list[tuple[str, str]]:
-    """(what is shown, where it goes) of the web links in a message."""
+    """(what is shown, where it goes) of the links Peyk can open."""
     found: list[tuple[str, str]] = []
     for span in message.spans:
         target = web_link(message, span)
@@ -57,7 +58,7 @@ def links(message: Message) -> list[tuple[str, str]]:
 
 
 def web_link(message: Message, span: Span) -> tuple[str, str] | None:
-    """(what is shown, where it goes), if the span is a web link."""
+    """(what is shown, where it goes), if the span is a web or Telegram link."""
     if span.kind != "link":
         return None
     shown = message.text[span.start : span.end]
@@ -66,7 +67,7 @@ def web_link(message: Message, span: Span) -> tuple[str, str] | None:
         return None  # an email address
     if "://" not in url:
         url = f"https://{url}"
-    return (shown, url) if opener.is_web_link(url) else None
+    return (shown, url) if opener.is_web_link(url) or chat_link(url) else None
 
 
 class MediaActions(_Base):
@@ -189,7 +190,22 @@ class MediaActions(_Base):
         )
 
     def _start_link(self, url: str) -> None:
+        if link := chat_link(url):
+            self.run_worker(self._follow_link(link), group="telegram-link", exclusive=True)
+            return
         self._outside(lambda: opener.open_link(url), "Opened in the browser.")
+
+    async def _follow_link(self, link: ChatLink) -> None:
+        source = self.active
+        try:
+            chat = await self._backend.resolve_link(link)
+        except BackendError as error:
+            self._flash(error.message)
+            return
+        if self._gone or self.active != source:
+            return
+        self.store.chats.setdefault(chat.id, chat)
+        self.jump(chat.id, link.post)
 
     def _outside(self, work, done: str) -> None:
         try:

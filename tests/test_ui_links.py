@@ -1,5 +1,7 @@
 """Clicking a link in a message opens it."""
 
+from dataclasses import replace
+
 import pytest
 
 from driver import run
@@ -38,6 +40,36 @@ async def test_a_plain_link(launched):
         await click(d, "https://example.com/a", offset=5)
         assert launched == ["https://example.com/a"]
         assert d.talk.selected == d.talk.messages[-1].id  # and the message is selected
+
+
+@pytest.mark.parametrize("post", [False, True])
+async def test_follow_telegram_link_and_return(launched, post):
+    async with run() as d:
+        await d.open(sample.PHOTOS)
+        target = sample.GROUP
+        d.backend.chat_map[target] = replace(d.backend.chat_map[target], username="Friends")
+        message = d.backend.messages[target][1]
+        url = "t.me/friends" + (f"/{message.id}" if post else "")
+        await receive(d, url, Span(0, len(url), "link"))
+        await click(d, url)
+        assert d.screen.active == target and launched == []
+        if post:
+            assert d.talk.selected == message.id
+        await d.press("ctrl+o")
+        await d.settle()
+        assert d.screen.active == sample.PHOTOS and d.talk.selected_message.text == url
+
+
+async def test_hidden_unavailable_telegram_link(launched):
+    async with run() as d:
+        await d.open(sample.PHOTOS)
+        await receive(d, "visit", Span(0, 5, "link", "https://t.me/missing"))
+        await d.press("k", "o")
+        assert isinstance(d.app.screen, ChoiceScreen)
+        await d.press("y")
+        await d.settle()
+        assert d.screen.active == sample.PHOTOS and launched == []
+        assert "unavailable" in notice(d)
 
 
 async def test_the_text_around_it_only_selects(launched):

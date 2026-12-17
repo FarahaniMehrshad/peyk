@@ -25,6 +25,7 @@ from peyk.backend.base import (
 from peyk.backend.proxy import parse
 from peyk.backend.session import EncryptedSession
 from peyk.backend.telegram import TelegramBackend, make_client, translate
+from peyk.text.telegram_links import ChatLink
 
 
 class StubClient:
@@ -337,6 +338,28 @@ def with_client(home, client):
     backend = TelegramBackend(home.session, 1, "h", client_factory=lambda *a: client)
     backend._client = client
     return backend
+
+
+async def test_resolve_link_uses_the_exact_peer(home):
+    client = StubClient()
+    backend = with_client(home, client)
+    client.replies[functions.contacts.ResolveUsernameRequest] = types.contacts.ResolvedPeer(
+        peer=types.PeerUser(8), chats=[], users=[types.User(7), types.User(8, first_name="Sam")]
+    )
+    chat = await backend.resolve_link(ChatLink(username="sam"))
+    assert chat.id == 8 and client.requests[0].username == "sam"
+
+
+async def test_invite_does_not_join(home):
+    client = StubClient()
+    backend = with_client(home, client)
+    check = functions.messages.CheckChatInviteRequest
+    client.replies[check] = types.ChatInvite(
+        title="Club", photo=types.PhotoEmpty(1), participants_count=5, color=0
+    )
+    with pytest.raises(BackendError, match="Club"):
+        await backend.resolve_link(ChatLink(invite="AbCd"))
+    assert len(client.requests) == 1 and client.requests[0].hash == "AbCd"
 
 
 async def test_history_is_oldest_first_and_pages(home):

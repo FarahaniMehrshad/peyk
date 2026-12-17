@@ -22,6 +22,7 @@ from peyk.models import (
     User,
     VoiceNote,
 )
+from peyk.text.telegram_links import ChatLink
 
 
 class AuthStep(Enum):
@@ -344,6 +345,10 @@ class Backend(Protocol):
     async def pin_chat(self, chat_id: int, pinned: bool) -> None: ...
 
     async def mark_unread(self, chat_id: int, unread: bool) -> None: ...
+
+    async def resolve_link(self, link: ChatLink) -> Chat:
+        """Resolve a Telegram chat without joining it."""
+        ...
 
     async def find_chats(self, query: str) -> list[Chat]:
         """Contacts and chats the user knows, whether or not they are in the list."""
