@@ -67,6 +67,8 @@ show_content = true
 [privacy]
 # Let others see when you are typing
 typing = true
+# Read chats without read receipts. Sending in a chat sends the ones you saw there
+ghost = false
 
 [keys]
 # action = "key", as printed on a US keyboard, for example:
@@ -103,6 +105,7 @@ class Config:
     notifications: bool = True
     show_content: bool = True
     show_typing: bool = True
+    ghost: bool = False
     keys: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_KEYS))
     maps: dict[str, str] = field(default_factory=dict)  # typed letters -> key
 
@@ -126,6 +129,7 @@ _FIELDS: dict[tuple[str, str], tuple[str, type]] = {
     ("notifications", "enabled"): ("notifications", bool),
     ("notifications", "show_content"): ("show_content", bool),
     ("privacy", "typing"): ("show_typing", bool),
+    ("privacy", "ghost"): ("ghost", bool),
 }
 
 

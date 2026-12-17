@@ -162,6 +162,8 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
         self._loading_newer: set[int] = set()
         self._notice_timer: Timer | None = None
         self._read_timer: Timer | None = None
+        self._ghost = config.ghost
+        self._ghost_seen: dict[int, int] = {}  # chat → furthest message looked at
         self._was_online = False
         self._loaded_once = False
         self._load_trouble = False  # a notice says that loading failed
@@ -435,10 +437,15 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
         status = self.query_one(StatusBar)
         self.query_one(Divider).light(self.writing)
         if self.writing:
-            status.mode, status.hints = "WRITE", _WRITE_HINTS
+            status.hints = _WRITE_HINTS
+        else:
+            status.hints = hints(self._keys, *self._status_hint_parts())
+        if self._ghost:
+            status.mode = "GHOST"
+        elif self.writing:
+            status.mode = "WRITE"
         else:
             status.mode = ""
-            status.hints = hints(self._keys, *self._status_hint_parts())
 
     def _status_hint_parts(self) -> tuple[tuple[str, str], ...]:
         if not self.in_chat:
@@ -602,6 +609,10 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
             return
         chat = self.store.chats.get(self.active)
         seen = self.conversation.last_visible_id()
+        if self._ghost:
+            if seen:
+                self._ghost_seen[self.active] = max(self._ghost_seen.get(self.active, 0), seen)
+            return
         if chat and seen > chat.read_inbox and chat.has_unread:
             all_seen = chat.last is not None and seen >= chat.last.id
             mentions = all_seen and chat.mentions > 0
@@ -614,6 +625,24 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
             log.info("mark read failed: %s", error.kind.name)
             return
         self._event(InboxRead(chat_id, up_to))
+
+    def _acknowledge(self, chat_id: int) -> None:
+        """Ghost mode held the receipt. Sending means the messages you saw are read."""
+        if not self._ghost:
+            return
+        seen = self._ghost_seen.pop(chat_id, 0)
+        if chat_id == self.active:
+            seen = max(seen, self.conversation.last_visible_id())
+        chat = self.store.chats.get(chat_id)
+        if not seen or chat is None or seen <= chat.read_inbox:
+            return
+        hidden = any(
+            message.id > seen and not message.outgoing
+            for message in self.store.history(chat_id).messages
+        )
+        self.run_worker(
+            self._mark_read(chat_id, seen, chat.mentions > 0 and not hidden), group="read"
+        )
 
     # -- keys ---------------------------------------------------------------
 

@@ -385,6 +385,28 @@ class Extras(_Base):
             return
         self._flash(f"Notifications {state}, also next time.")
 
+    def do_ghost(self, wanted: str = "") -> None:
+        """`wanted`: on or off; nothing switches it."""
+        on = wanted == "on" if wanted else not self._ghost
+        if on == self._ghost:
+            self._flash(f"Ghost mode is already {'on' if on else 'off'}.")
+            return
+        self._ghost = on
+        if not on:
+            self._ghost_seen.clear()
+            self._read_soon()
+        self._show_mode()
+        state = "on" if on else "off"
+        if self._config_path is None:
+            self._flash(f"Ghost mode {state} until Peyk ends.")
+            return
+        try:
+            config.save_setting(self._config_path, "privacy", "ghost", on)
+        except config.ConfigError as error:
+            self._flash(f"Ghost mode {state} until Peyk ends: config.toml {error}.")
+            return
+        self._flash(f"Ghost mode {state}, also next time.")
+
     def do_theme(self, wanted: str = "") -> None:
         """`wanted`: theme name; nothing opens the picker."""
         if not wanted:

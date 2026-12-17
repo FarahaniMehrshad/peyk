@@ -103,6 +103,7 @@ class Managing(_Base):
         self._forward_tokens.pop(key, None)
         if sent:
             self._event(MessageAdded(sent))
+            self._acknowledge(chat.id)
         self._flash(f"Forwarded to {chat.title}.")
 
     # -- pinned messages ------------------------------------------------------

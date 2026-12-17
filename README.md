@@ -114,6 +114,8 @@ to reply to (`r`), react to (`+`), open (`o`) and so on. `F1` lists every key, a
 command bar, where typing shows what there is. `:sweep` deletes chats whose last message
 is more than 1, 2 or 3 years old, or `:sweep 4` for another number of years. It asks
 whether to delete them only for you or for everyone, and leaves groups and channels too.
+`:ghost` lets you read without the other person getting a second tick. Sending a message
+in that chat then marks everything you saw there as read.
 
 | Key | Action |
 |---|---|
