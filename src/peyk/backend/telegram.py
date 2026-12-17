@@ -68,6 +68,7 @@ from peyk.models import (
 )
 from peyk.text import markup
 from peyk.text.sanitize import sanitize_line
+from peyk.text.telegram_links import ChatLink
 
 log = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -118,6 +119,10 @@ _REFUSALS: dict[type, str] = {
     errors.ChatGuestSendForbiddenError: "You have to join this group to write in it.",
     errors.UserBannedInChannelError: "You are not allowed to write in public groups.",
     errors.ChannelPrivateError: "You have no access to this chat.",
+    errors.UsernameInvalidError: "This Telegram username is invalid.",
+    errors.UsernameNotOccupiedError: "This Telegram username was not found.",
+    errors.InviteHashExpiredError: "This Telegram invite has expired.",
+    errors.InviteHashInvalidError: "This Telegram invite is invalid.",
     errors.ChatAdminRequiredError: "Only admins of this chat can do that.",
     errors.UserIsBlockedError: "This person does not accept your messages.",
     errors.YouBlockedUserError: "You have blocked this person.",
@@ -1191,6 +1196,30 @@ class TelegramBackend:
         return known
 
     # -- searching -----------------------------------------------------------
+
+    async def resolve_link(self, link: ChatLink) -> Chat:
+        client = self._need_client()
+        if link.invite:
+            check = functions.messages.CheckChatInviteRequest(link.invite)
+            result = await self._call(client(check))
+            entity = getattr(result, "chat", None)
+            if entity is None:
+                title = sanitize_line(result.title)
+                raise BackendError(ErrorKind.REFUSED, f"Join {title} to view its messages.")
+        elif link.channel_id:
+            entity = await self._call(client.get_entity(types.PeerChannel(link.channel_id)))
+        else:
+            request = functions.contacts.ResolveUsernameRequest(link.username)
+            result = await self._call(client(request))
+            peer_id = utils.get_peer_id(result.peer)
+            entity = next(
+                (e for e in (*result.chats, *result.users) if utils.get_peer_id(e) == peer_id),
+                None,
+            )
+        chat = convert.chat_from_entity(entity, self._me, self._default_mute)
+        if chat is None:
+            raise BackendError(ErrorKind.REFUSED, "This Telegram chat is unavailable.")
+        return chat
 
     async def find_chats(self, query: str) -> list[Chat]:
         client = self._need_client()

@@ -146,6 +146,9 @@ class Finding(_Base):
         here = self._here() if remember else None
         if here and here != (chat_id, message_id):
             self._places = [*self._places, here][-PLACES:]
+        if not message_id:
+            self.open_chat(chat_id)
+            return
         history = self.store.history(chat_id)
         if history.loaded and history.get(message_id):
             self.open_chat(chat_id)

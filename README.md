@@ -236,8 +236,12 @@ that.
 `o` downloads a file and opens it (`o` again stops the download), or opens a link; clicking a link
 opens it too. Files go to `Downloads\Peyk` (`:downloads` shows it), are never replaced, and are
 marked as coming from the web. Only types that show something are opened; programs, scripts and the
-like are shown in their folder. A link whose text hides where it goes is shown first, and only
-`http` and `https` are opened.
+like are shown in their folder. A link whose text hides where it goes is shown first.
+
+Click a Telegram chat link like `t.me/channel` or press `o` to open it in Peyk.
+Post links like `t.me/channel/42` jump to the message. Press `Ctrl+O` to go back.
+Private posts and invites work when Telegram allows access. Peyk never joins a chat
+automatically. Only `http` and `https` links can open in the browser.
 
 `m` opens shared media for the chat: photos and videos as a grid, voice messages, music and files as
 a list. `Tab` switches the kind, `Enter` goes to the message, `o` opens or plays it, and `p` shows a

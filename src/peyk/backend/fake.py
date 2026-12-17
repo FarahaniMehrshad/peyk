@@ -48,6 +48,7 @@ from peyk.models import (
 from peyk.text import format as fmt
 from peyk.text import markup
 from peyk.text.match import fold, score
+from peyk.text.telegram_links import ChatLink
 
 DEMO_CODE = "12345"
 DEMO_PASSWORD = "demo"
@@ -566,6 +567,15 @@ class FakeBackend:
         self.chat_map[chat_id] = replace(self.chat_map[chat_id], marked_unread=unread)
 
     # -- searching
+
+    async def resolve_link(self, link: ChatLink) -> Chat:
+        await self._step("resolve_link", link.username)
+        for chat in [*self.chat_map.values(), *self.strangers]:
+            if link.username and chat.username.lower() == link.username.lower():
+                return chat
+            if link.channel_id and chat.id == -(10**12 + link.channel_id):
+                return chat
+        raise BackendError(ErrorKind.REFUSED, "This Telegram chat is unavailable.")
 
     async def find_chats(self, query: str) -> list[Chat]:
         await self._step("find_chats", query)
