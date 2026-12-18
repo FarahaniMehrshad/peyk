@@ -29,7 +29,7 @@ from peyk.cache import FileCache
 from peyk.config import Config
 from peyk.files import default_folder
 from peyk.keys import hints, pretty
-from peyk.models import Chat, State, User
+from peyk.models import Chat, Kind, State, User
 from peyk.outbox import Outbox
 from peyk.platform import notify, terminal
 from peyk.platform.graphics import Graphics
@@ -608,12 +608,14 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
         if not self.query_one("#conversation").display:
             return
         chat = self.store.chats.get(self.active)
-        seen = self.conversation.last_visible_id()
-        if self._ghost:
-            if seen:
-                self._ghost_seen[self.active] = max(self._ghost_seen.get(self.active, 0), seen)
+        if chat is None:
             return
-        if chat and seen > chat.read_inbox and chat.has_unread:
+        seen = self.conversation.last_visible_id()
+        if self._ghost and chat.kind is not Kind.CHANNEL:
+            if seen:
+                self._ghost_seen[chat.id] = max(self._ghost_seen.get(chat.id, 0), seen)
+            return
+        if seen > chat.read_inbox and chat.has_unread:
             all_seen = chat.last is not None and seen >= chat.last.id
             mentions = all_seen and chat.mentions > 0
             self.run_worker(self._mark_read(chat.id, seen, mentions), group="read")
@@ -631,10 +633,12 @@ class MainScreen(Writing, Finding, MediaActions, Extras, Managing, VoiceMessages
         if not self._ghost:
             return
         seen = self._ghost_seen.pop(chat_id, 0)
+        chat = self.store.chats.get(chat_id)
+        if chat is None or chat.kind is Kind.CHANNEL:
+            return
         if chat_id == self.active:
             seen = max(seen, self.conversation.last_visible_id())
-        chat = self.store.chats.get(chat_id)
-        if not seen or chat is None or seen <= chat.read_inbox:
+        if not seen or seen <= chat.read_inbox:
             return
         hidden = any(
             message.id > seen and not message.outgoing
