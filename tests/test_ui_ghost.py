@@ -40,3 +40,26 @@ async def test_turning_ghost_off_marks_the_open_chat():
         assert reads(d)
         assert d.screen.query_one(StatusBar).mode == ""
         assert d.screen.store.chats[sample.SARA].unread == 0
+
+
+async def test_ghost_marks_visible_channel_posts_but_holds_supergroup_receipts():
+    async with run(config=Config(ghost=True)) as d:
+        await d.open(sample.BIG)
+        await d.settle(0.2)
+        assert reads(d) == []
+        assert d.screen.store.chats[sample.BIG].unread > 0
+
+        d.hold_reading()
+        await d.open(sample.NEWS)
+        await d.settle(0.2)
+        assert reads(d) == []
+        assert d.screen.store.chats[sample.NEWS].unread > 0
+
+        d.app.app_focus = True
+        await d.press("G")
+        await d.settle(0.2)
+        newest = d.backend.messages[sample.NEWS][-1].id
+        assert f"{sample.NEWS}:{newest}" in reads(d)
+        assert d.screen.store.chats[sample.NEWS].unread == 0
+        assert d.screen.store.chats[sample.BIG].unread > 0
+        assert d.screen.query_one(StatusBar).mode == "GHOST"

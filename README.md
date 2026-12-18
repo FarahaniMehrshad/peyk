@@ -181,19 +181,19 @@ between them and they stay letters, so `hajj` typed slowly is safe. They can sta
 `ctrl+u`, `ctrl+k`, `ctrl+z` and `ctrl+y`. They match what you type, so with a Persian layout
 write the Persian letters (`"تت" = "esc"`).
 
-> A chat is marked read only while it is open, the terminal has focus, and the message is on screen. [Ghost mode](#ghost-mode) holds that receipt until you send.
+> A chat is marked read only while it is open, the terminal has focus, and the message is on screen. [Ghost mode](#ghost-mode) holds that receipt until you send, with an exception for broadcast channels.
 
 ## 👻 Ghost mode
 
 Read the whole chat. They still see one tick.
 
-`:ghost` turns it on. The status bar says **GHOST**, so you always know you are in it. Scroll, open a picture, jump to a reply: nothing you look at is marked read, and the other person does not get the second tick. The unread mark stays on your side too, until you decide otherwise.
+`:ghost` turns it on. The status bar says **GHOST**. In private chats and groups, scrolling, opening a picture, or jumping to a reply leaves the unread mark on your side and the sender still sees one tick. Broadcast channels mark visible posts as read as usual.
 
 Send a message in that chat and the lights come on. Everything you saw there is marked read at once, and the second ticks go out together, as if you had been reading in the open. A chat you only looked at stays dark until you send in that one too.
 
 | | Ghost off | Ghost on |
 |---|---|---|
-| Open a chat | They see ✓✓ | They still see ✓ |
+| Open a private chat or group | They see ✓✓ | They still see ✓ |
 | Unread badge | Clears when the message is on screen | Stays, until you send |
 | Send a message | Already read | Everything you saw in this chat gets ✓✓ |
 | Another chat you only opened | — | Still no second tick |
