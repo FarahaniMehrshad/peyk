@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sys
 from functools import lru_cache
+from unicodedata import category
 
 _ROWS = {
     0x02: ("1234567890-=", "!@#$%^&*()_+"),
@@ -22,6 +23,40 @@ SCAN_TO_US: dict[int, tuple[str, str]] = {
 }
 # What Shift produces on a US keyboard: "/" -> "?", "j" -> "J".
 US_SHIFT: dict[str, str] = {plain: shifted for plain, shifted in SCAN_TO_US.values()}
+
+
+def typed_key(plain: str, *, shift: bool) -> str | None:
+    """What `plain` types on the layout in use. `plain` is the US label, such as "c".
+
+    Shift+C is "C" on an English layout and "ژ" on a Persian one. The terminal often
+    reports the key and not the letter, so the layout has to be asked.
+    """
+    if sys.platform != "win32" or len(plain) != 1:
+        return None
+    scan = next((code for code, (lower, _) in SCAN_TO_US.items() if lower == plain), None)
+    if scan is None:
+        return None
+    layout = _active_layout(_user32())
+    if not layout:
+        return None
+    return _glyph(scan, shift, int(layout))
+
+
+@lru_cache(maxsize=512)
+def _glyph(scan: int, shift: bool, layout: int) -> str | None:
+    import ctypes
+
+    user32 = _user32()
+    virtual_key = user32.MapVirtualKeyExW(scan, 1, layout)
+    state = bytearray(256)
+    if shift:
+        state[0x10] = 0x80  # VK_SHIFT
+    out = ctypes.create_unicode_buffer(8)
+    # Flag 4: do not change the layout's dead-key state.
+    count = user32.ToUnicodeEx(virtual_key, scan, bytes(state), out, 8, 4, layout)
+    if count < 1 or not out.value or category(out.value[0]) in ("Cc", "Cs"):
+        return None
+    return out.value
 
 
 def to_us_key(char: str) -> str:
@@ -48,6 +83,11 @@ def _user32():  # noqa: ANN202
     user32.VkKeyScanExW.restype = ctypes.c_short
     user32.MapVirtualKeyExW.argtypes = [wintypes.UINT, wintypes.UINT, wintypes.HKL]
     user32.MapVirtualKeyExW.restype = wintypes.UINT
+    user32.ToUnicodeEx.argtypes = [
+        wintypes.UINT, wintypes.UINT, ctypes.c_char_p, wintypes.LPWSTR,
+        ctypes.c_int, wintypes.UINT, wintypes.HKL,
+    ]
+    user32.ToUnicodeEx.restype = ctypes.c_int
     return user32
 
 

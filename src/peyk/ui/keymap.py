@@ -8,6 +8,7 @@ from textual.events import Key
 from textual.keys import _character_to_key
 
 from peyk.keys import ALIASES
+from peyk.text import layout_keys
 from peyk.text.layout_keys import US_SHIFT, to_us_key
 
 # "slash" -> "/", "question_mark" -> "?". Letters and digits keep their own names.
@@ -43,6 +44,12 @@ def typing_character(key: str) -> str | None:
         char = base if len(base) == 1 else _NAME_TO_CHAR.get(base)
         if char is None:
             return _named_char(base)
+        # Windows already translated the key: Shift+C arrives as shift+ژ, with no character.
+        if not char.isascii():
+            return char
+        typed = layout_keys.typed_key(char, shift=True)
+        if typed:
+            return typed
         if char in US_SHIFT:
             return US_SHIFT[char]
         # question_mark is already "?".
