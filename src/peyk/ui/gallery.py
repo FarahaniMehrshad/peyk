@@ -70,6 +70,7 @@ class Gallery:
         self._avatars: OrderedDict[int, Image.Image] = OrderedDict()
         self._not_before: dict[int, float] = {}
         self._avatar_not_before: dict[int, float] = {}
+        self._avatar_revisions: dict[int, int] = {}
         # Pictures of stickers and GIFs go first: they are asked for by a popup on top.
         # Then the still pictures of messages, then the files of what moves.
         self._wanted: dict[str, list[tuple[Media, Fetch]]] = {
@@ -166,7 +167,7 @@ class Gallery:
         image = self._avatars.get(peer_id)
         if image is None:
             return None
-        key = ("avatar-blocks", peer_id, image.size, box, background)
+        key = ("avatar-blocks", peer_id, self._avatar_revisions.get(peer_id, 0), box, background)
         if key not in self._drawn:
             solid = self.graphics.sharp
             drawn = images.blocks(image, box, background, self.graphics.half, solid)
@@ -261,7 +262,8 @@ class Gallery:
         first: int,
         last: int,
     ) -> str:
-        return await self._encoded(("avatar", peer_id), image, box, background, first, last)
+        key = ("avatar", peer_id, self._avatar_revisions.get(peer_id, 0))
+        return await self._encoded(key, image, box, background, first, last)
 
     async def _encoded(
         self, what: tuple, image: Image.Image, box: Box, background: Backdrop, first: int, last: int
@@ -331,6 +333,11 @@ class Gallery:
             and self._avatar_not_before.get(peer_id, 0) <= now
         ]
         self._kick()
+
+    def invalidate_avatar(self, peer_id: int) -> None:
+        self._avatar_revisions[peer_id] = self._avatar_revisions.get(peer_id, 0) + 1
+        self._avatars.pop(peer_id, None)
+        self._avatar_not_before.pop(peer_id, None)
 
     def _want(
         self, kind: str, found: list[tuple[Media, Fetch]], clips: list[tuple[Media, Fetch]]
@@ -430,11 +437,14 @@ class Gallery:
     async def _fetch_avatar(self, peer_id: int, fetch: Fetch) -> None:
         if peer_id in self._avatars or peer_id in self._fetching_avatars:
             return
+        revision = self._avatar_revisions.get(peer_id, 0)
         self._fetching_avatars.add(peer_id)
         try:
             data = await fetch()
             image = await asyncio.to_thread(images.decode, data, AVATAR_SIDE * 2) if data else None
         except BackendError as error:
+            if revision != self._avatar_revisions.get(peer_id, 0):
+                return
             log.info("avatar not loaded: %s", error.kind.name)
             wait = error.retry_after or RETRY
             lasting = error.kind not in (ErrorKind.NETWORK, ErrorKind.FLOOD)
@@ -442,6 +452,8 @@ class Gallery:
             return
         finally:
             self._fetching_avatars.discard(peer_id)
+        if revision != self._avatar_revisions.get(peer_id, 0):
+            return
         if image is None:
             self._avatar_not_before[peer_id] = float("inf")
             return

@@ -135,7 +135,7 @@ command bar, where typing shows what there is. `:ghost` is [ghost mode](#ghost-m
 | `u` | go to the message the selected reply answers |
 | `Ctrl+O` | back to where you were before going to a reply, a pinned message or a search result |
 | `P` | go to the pinned message; again for older ones |
-| `c` | mute, archive, pin, mark or leave the chat |
+| `c` | mute, archive, pin, mark, open settings or leave |
 | `I` or `:profile` | view the selected chat's profile. Use `:sender` for the author of a selected message |
 | `y` in a profile | copy the primary `@username` when available |
 | `o` `p` `m` `a` | open the file or link, show the picture, shared media, send a file |
@@ -243,7 +243,9 @@ or the one in the bar.
 
 `c` acts on the chat selected in the list, or the open one: mute it (1 hour, 8 hours, 2 days or
 until you unmute it), archive it (the Archive tab shows it), pin it to the top, or mark it read or
-unread. On a group or channel, `l` then asks before you leave. `y` leaves and removes the chat
+unread. On a group or channel, `e` opens settings and `l` asks before you leave.
+Use `j` and `k` to move through settings, Enter to edit, and Esc to close. Telegram
+enforces your admin permissions. `y` confirms leaving and removes the chat
 from the list. `n` or `Esc` cancels. A private chat or Saved Messages has no leave.
 
 `:sweep` deletes chats whose last message is more than 1, 2 or 3 years old. `:sweep 4` uses

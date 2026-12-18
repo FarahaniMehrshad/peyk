@@ -8,6 +8,7 @@ from enum import Enum
 from pathlib import Path
 
 FOREVER = float("inf")
+GENERAL_TOPIC_ID = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -259,3 +260,133 @@ class Folder:
                 return self.contacts
             case _:
                 return self.contacts if chat.contact else self.non_contacts
+
+
+@dataclass(frozen=True, slots=True)
+class AdminRights:
+    """What an admin of a group or channel is allowed to do."""
+
+    change_info: bool = False
+    post: bool = False
+    edit: bool = False
+    delete: bool = False
+    ban: bool = False
+    invite: bool = False
+    pin: bool = False
+    add_admins: bool = False
+    anonymous: bool = False
+    manage_call: bool = False
+    manage_topics: bool = False
+    post_stories: bool = False
+    additional_rights: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class MemberPermissions:
+    """What an ordinary member may do. True means allowed."""
+
+    send_text: bool = True
+    send_photos: bool = True
+    send_videos: bool = True
+    send_files: bool = True
+    send_music: bool = True
+    send_voice: bool = True
+    send_round: bool = True
+    send_stickers: bool = True
+    send_gifs: bool = True
+    send_polls: bool = True
+    embed_links: bool = True
+    invite: bool = True
+    pin: bool = True
+    change_info: bool = True
+    additional_restrictions: tuple[str, ...] = ()
+    until: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ChatSettings:
+    """One group or channel, as its settings page shows it."""
+
+    chat_id: int
+    title: str
+    about: str
+    kind: Kind
+    basic: bool  # an old small group, which has the short page
+    creator: bool
+    can_edit: bool
+    username: str = ""
+    members: int | None = None
+    admins: int | None = None
+    banned: int | None = None
+    invite: str = ""
+    linked_id: int = 0
+    linked_title: str = ""
+    signatures: bool = False
+    signature_profiles: bool = False
+    slowmode: int = 0
+    forum: bool = False
+    join_request: bool = False
+    noforwards: bool = False
+    prehistory_hidden: bool = False
+    ttl: int = 0
+    reactions: str = "all"  # "all", "none", or the emoji that are allowed
+    reactions_limit: int = 11
+    can_view_stats: bool = False
+    requests_pending: int = 0
+    photo: bool = False
+    can_delete: bool = False
+    permissions: MemberPermissions = MemberPermissions()
+
+
+@dataclass(frozen=True, slots=True)
+class ChatAdmin:
+    user: User
+    rank: str = ""
+    creator: bool = False
+    rights: AdminRights = AdminRights()
+
+
+@dataclass(frozen=True, slots=True)
+class ChatMember:
+    user: User
+    status: str = "member"  # creator, admin, member, restricted, banned, left
+    restricted: MemberPermissions | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ChatInvite:
+    link: str
+    title: str = ""
+    uses: int = 0
+    limit: int = 0  # 0: no limit
+    expires: int = 0  # Unix time, 0: never
+    request: bool = False
+    revoked: bool = False
+    primary: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class JoinRequest:
+    user: User
+    about: str = ""
+    date: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class ChatTopic:
+    id: int
+    title: str
+    closed: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class AdminAction:
+    text: str
+    when: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class ChatStats:
+    """The numbers above Telegram's charts. A terminal does not draw the charts."""
+
+    lines: tuple[str, ...]

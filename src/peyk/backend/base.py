@@ -8,12 +8,22 @@ from enum import Enum, auto
 from typing import Any, BinaryIO, Protocol
 
 from peyk.models import (
+    AdminAction,
+    AdminRights,
     Attachment,
     ButtonResult,
     Chat,
+    ChatAdmin,
+    ChatInvite,
+    ChatMember,
+    ChatSettings,
+    ChatStats,
+    ChatTopic,
     Folder,
     Found,
+    JoinRequest,
     Media,
+    MemberPermissions,
     Message,
     Profile,
     Reaction,
@@ -351,6 +361,101 @@ class Backend(Protocol):
 
     async def leave(self, chat_id: int) -> None:
         """Leave a group or channel. The chat is gone from this account."""
+        ...
+
+    async def chat_settings(self, chat_id: int) -> ChatSettings:
+        """The settings page of a group or channel."""
+        ...
+
+    async def set_chat_title(self, chat_id: int, title: str) -> None: ...
+
+    async def set_chat_about(self, chat_id: int, about: str) -> None: ...
+
+    async def set_chat_photo(self, chat_id: int, path: str) -> None:
+        """Set the photo from a file. An empty path removes it."""
+        ...
+
+    async def set_username(self, chat_id: int, username: str) -> None:
+        """A public link. Empty makes the chat private."""
+        ...
+
+    async def invite_links(self, chat_id: int) -> list[ChatInvite]: ...
+
+    async def create_invite(
+        self, chat_id: int, *, limit: int = 0, expires: int = 0, request: bool = False,
+        title: str = "",
+    ) -> ChatInvite: ...
+
+    async def revoke_invite(self, chat_id: int, link: str) -> None: ...
+
+    async def discussion_groups(self) -> list[Chat]: ...
+
+    async def set_discussion(self, chat_id: int, group_id: int) -> None:
+        """Link a channel to a group. 0 unlinks it."""
+        ...
+
+    async def set_signatures(self, chat_id: int, on: bool, profiles: bool) -> None: ...
+
+    async def set_permissions(self, chat_id: int, permissions: MemberPermissions) -> None: ...
+
+    async def set_slow_mode(self, chat_id: int, seconds: int) -> None: ...
+
+    async def set_history_hidden(self, chat_id: int, hidden: bool) -> None: ...
+
+    async def set_noforwards(self, chat_id: int, on: bool) -> None: ...
+
+    async def set_join_request(self, chat_id: int, on: bool) -> None: ...
+
+    async def set_chat_reactions(self, chat_id: int, reactions: str | None, limit: int) -> None: ...
+
+    async def set_forum(self, chat_id: int, on: bool) -> None: ...
+
+    async def set_ttl(self, chat_id: int, seconds: int) -> None: ...
+
+    async def admins(self, chat_id: int) -> list[ChatAdmin]: ...
+
+    async def set_admin(
+        self, chat_id: int, user_id: int, rights: AdminRights | None, rank: str = "",
+    ) -> None:
+        """None dismisses the admin."""
+        ...
+
+    async def chat_members(
+        self, chat_id: int, query: str, *, banned: bool = False,
+    ) -> list[ChatMember]: ...
+
+    async def add_chat_member(self, chat_id: int, username: str) -> None: ...
+
+    async def set_member(
+        self, chat_id: int, user_id: int, action: str,
+        permissions: MemberPermissions | None = None,
+    ) -> None:
+        """`action` is kick, ban, unban or restrict."""
+        ...
+
+    async def join_requests(self, chat_id: int) -> list[JoinRequest]: ...
+
+    async def answer_request(self, chat_id: int, user_id: int, approve: bool) -> None: ...
+
+    async def answer_all_requests(self, chat_id: int, approve: bool) -> None: ...
+
+    async def topics(self, chat_id: int) -> list[ChatTopic]: ...
+
+    async def create_topic(self, chat_id: int, title: str) -> ChatTopic: ...
+
+    async def set_topic(
+        self, chat_id: int, topic_id: int, *, title: str = "", closed: bool | None = None,
+        delete: bool = False,
+    ) -> None: ...
+
+    async def admin_log(self, chat_id: int, kind: str) -> list[AdminAction]:
+        """`kind` is all, members, settings, invites or calls."""
+        ...
+
+    async def chat_stats(self, chat_id: int) -> ChatStats: ...
+
+    async def delete_chat(self, chat_id: int) -> None:
+        """Delete a group or channel. Only the owner can."""
         ...
 
     async def clear_chat(self, chat_id: int, up_to: int, for_everyone: bool) -> None:

@@ -6,6 +6,7 @@ import asyncio
 import logging
 import secrets
 import time
+from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -28,6 +29,7 @@ from peyk.text import format as fmt
 from peyk.ui.screens.confirm import Answer, ChoiceScreen, ConfirmScreen, YearsScreen
 from peyk.ui.screens.finder import ChatFinder
 from peyk.ui.screens.profile import ProfileScreen
+from peyk.ui.screens.settings import SettingsDone, SettingsScreen
 from peyk.ui.widgets.pin_bar import PinBar
 
 if TYPE_CHECKING:
@@ -254,6 +256,7 @@ class Managing(_Base):
         else:
             answers.append(Answer("u", "mark as unread", "unread"))
         if chat.kind in (Kind.GROUP, Kind.CHANNEL):
+            answers.append(Answer("e", "settings", "settings"))
             answers.append(Answer("l", "leave", "leave"))
 
         def answered(value: str | None) -> None:
@@ -265,6 +268,8 @@ class Managing(_Base):
                 self.call_later(self._ask_how_long, chat.id)
             elif value == "leave":
                 self.call_later(self._ask_leave, chat.id)
+            elif value == "settings":
+                self.call_later(self._open_settings, chat.id)
             elif value:
                 self.run_worker(self._manage(chat.id, value), group="manage")
 
@@ -279,6 +284,24 @@ class Managing(_Base):
         chat = self.store.chats.get(chat_id)
         title = f"Mute {chat.title}" if chat else "Mute"
         self.app.push_screen(ChoiceScreen(title, list(MUTE_FOR), stacked=True), answered)
+
+    def _open_settings(self, chat_id: int) -> None:
+        screen = SettingsScreen(self._backend, chat_id, self._options, self._keys)
+        self.app.push_screen(screen, lambda done: self._settings_done(chat_id, done))
+
+    def _settings_done(self, chat_id: int, done: SettingsDone | None) -> None:
+        if done is None:
+            return
+        if done.deleted:
+            self._forget_chat(chat_id)
+            self._flash("Deleted.")
+            return
+        if done.photo_changed:
+            self.gallery.invalidate_avatar(chat_id)
+        chat = self.store.chats.get(chat_id)
+        if chat and (chat.title != done.title or chat.username != done.username):
+            self.store.chats[chat_id] = replace(chat, title=done.title, username=done.username)
+            self._redraw_chats()
 
     def _ask_leave(self, chat_id: int) -> None:
         chat = self.store.chats.get(chat_id)

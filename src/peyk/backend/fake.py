@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from itertools import count
 from typing import Any, BinaryIO
@@ -29,13 +29,24 @@ from peyk.backend.base import (
 )
 from peyk.files import Source
 from peyk.models import (
+    GENERAL_TOPIC_ID,
+    AdminAction,
+    AdminRights,
     Attachment,
     ButtonResult,
     Chat,
+    ChatAdmin,
+    ChatInvite,
+    ChatMember,
+    ChatSettings,
+    ChatStats,
+    ChatTopic,
     Folder,
     Found,
+    JoinRequest,
     Kind,
     Media,
+    MemberPermissions,
     Message,
     Profile,
     Reaction,
@@ -46,6 +57,7 @@ from peyk.models import (
     User,
     VoiceNote,
 )
+from peyk.store import is_channel_id
 from peyk.text import format as fmt
 from peyk.text import markup
 from peyk.text.match import fold, score
@@ -53,6 +65,67 @@ from peyk.text.telegram_links import ChatLink
 
 DEMO_CODE = "12345"
 DEMO_PASSWORD = "demo"
+_OWNER = AdminRights(
+    True, True, True, True, True, True, True, True, False, True, True, True,
+)
+
+
+@dataclass
+class _Desk:
+    about: str = ""
+    creator: bool = True
+    can_edit: bool = True
+    username: str = ""
+    invite: str = ""
+    extra_invites: list[ChatInvite] = field(default_factory=list)
+    invite_serial: int = 0
+    linked_id: int = 0
+    signatures: bool = False
+    signature_profiles: bool = False
+    slowmode: int = 0
+    forum: bool = False
+    join_request: bool = False
+    noforwards: bool = False
+    prehistory_hidden: bool = False
+    ttl: int = 0
+    reactions: str = "all"
+    reactions_limit: int = 11
+    can_view_stats: bool = False
+    photo: bool = False
+    requests: list[JoinRequest] = field(default_factory=list)
+    admins: list[ChatAdmin] = field(default_factory=list)
+    members: list[ChatMember] = field(default_factory=list)
+    topics: list[ChatTopic] = field(default_factory=list)
+    log: list[tuple[str, AdminAction]] = field(default_factory=list)
+    permissions: MemberPermissions = field(default_factory=MemberPermissions)
+
+
+def _desk_for(chat: Chat) -> _Desk:
+    me = User(sample.ME, "Demo", "demo_user")
+    sara = User(sample.SARA, "Sara", "sara")
+    owner = chat.id != sample.PHOTOS
+    desk = _Desk(
+        about="A place to talk.",
+        creator=owner,
+        can_edit=owner,
+        invite=f"https://t.me/+chat{abs(chat.id)}",
+        admins=[ChatAdmin(me, "owner", True, _OWNER)] if owner else [],
+        members=[
+            ChatMember(me, "creator" if owner else "member"),
+            ChatMember(sara, "member"),
+        ],
+        log=[("settings", AdminAction("Demo changed the name", "2026-01-01 12:00"))],
+    )
+    if chat.id == sample.NEWS:
+        desk.username = "peyk_news"
+        desk.linked_id = sample.DISCUSS
+        desk.signatures = True
+        desk.can_view_stats = True
+    elif chat.id == sample.BIG:
+        desk.can_view_stats = True
+        desk.requests = [JoinRequest(sara, "Please let me in", 1)]
+        desk.topics = [ChatTopic(GENERAL_TOPIC_ID, "General")]
+    return desk
 _CHATTER = (
     (sample.GROUP, 51, "علی", "کسی هست؟ می\u200cخواهم یک سؤال بپرسم"),
     (sample.SARA, sample.SARA, "سارا محمدی", "راستی، فردا باران می\u200cآید ☔"),
@@ -108,6 +181,7 @@ class FakeBackend:
             for chat_id, count in ((sample.GROUP, 2), (sample.SARA, 1))
         }
         self.most_pinned_chats = 5
+        self.desks: dict[int, _Desk] = {}
 
     def fail(self, method: str, *failures: Exception) -> None:
         """Make the next calls to `method` raise."""
@@ -587,6 +661,351 @@ class FakeBackend:
 
     async def leave(self, chat_id: int) -> None:
         await self._step("leave", str(chat_id))
+
+    def _open_desk(self, chat_id: int, *, edit: bool = False) -> tuple[Chat, _Desk]:
+        chat = self.chat_map.get(chat_id)
+        if chat is None or chat.kind not in (Kind.GROUP, Kind.CHANNEL):
+            raise BackendError(ErrorKind.REFUSED, "This chat has no settings.")
+        desk = self.desks.get(chat_id)
+        if desk is None:
+            desk = _desk_for(chat)
+            self.desks[chat_id] = desk
+        if edit and not desk.can_edit:
+            raise BackendError(ErrorKind.REFUSED, "Only admins of this chat can do that.")
+        return chat, desk
+
+    def _settings_of(self, chat: Chat, desk: _Desk) -> ChatSettings:
+        linked = self.chat_map.get(desk.linked_id)
+        basic = chat.kind is Kind.GROUP and not is_channel_id(chat.id)
+        return ChatSettings(
+            chat_id=chat.id, title=chat.title, about=desk.about, kind=chat.kind, basic=basic,
+            creator=desk.creator, can_edit=desk.can_edit, username=desk.username,
+            members=len(desk.members), admins=len(desk.admins),
+            banned=sum(member.status == "banned" for member in desk.members),
+            invite=desk.invite, linked_id=desk.linked_id,
+            linked_title=linked.title if linked else "", signatures=desk.signatures,
+            signature_profiles=desk.signature_profiles, slowmode=desk.slowmode, forum=desk.forum,
+            join_request=desk.join_request, noforwards=desk.noforwards,
+            prehistory_hidden=desk.prehistory_hidden, ttl=desk.ttl, reactions=desk.reactions,
+            reactions_limit=desk.reactions_limit, can_view_stats=desk.can_view_stats,
+            requests_pending=len(desk.requests), photo=desk.photo, can_delete=desk.creator,
+            permissions=desk.permissions,
+        )
+
+    async def chat_settings(self, chat_id: int) -> ChatSettings:
+        await self._step("chat_settings", str(chat_id))
+        chat, desk = self._open_desk(chat_id)
+        return self._settings_of(chat, desk)
+
+    async def set_chat_title(self, chat_id: int, title: str) -> None:
+        await self._step("set_chat_title", f"{chat_id}:{title}")
+        chat, desk = self._open_desk(chat_id, edit=True)
+        if not title.strip():
+            raise BackendError(ErrorKind.REFUSED, "The name cannot be empty.")
+        self.chat_map[chat_id] = replace(chat, title=title.strip())
+        desk.log.insert(0, ("settings", AdminAction("Demo changed the name", "now")))
+
+    async def set_chat_about(self, chat_id: int, about: str) -> None:
+        await self._step("set_chat_about", f"{chat_id}:{about}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        desk.about = about
+
+    async def set_chat_photo(self, chat_id: int, path: str) -> None:
+        await self._step("set_chat_photo", f"{chat_id}:{path}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        desk.photo = bool(path)
+
+    async def set_username(self, chat_id: int, username: str) -> None:
+        await self._step("set_username", f"{chat_id}:{username}")
+        chat, desk = self._open_desk(chat_id, edit=True)
+        if chat.kind is Kind.GROUP and not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        desk.username = username.lstrip("@")
+        self.chat_map[chat_id] = replace(self.chat_map[chat_id], username=desk.username)
+
+    async def invite_links(self, chat_id: int) -> list[ChatInvite]:
+        await self._step("invite_links", str(chat_id))
+        _, desk = self._open_desk(chat_id)
+        primary = [ChatInvite(desk.invite, primary=True)] if desk.invite else []
+        return primary + list(desk.extra_invites)
+
+    async def create_invite(
+        self, chat_id: int, *, limit: int = 0, expires: int = 0, request: bool = False,
+        title: str = "",
+    ) -> ChatInvite:
+        await self._step("create_invite", f"{chat_id}:{limit}:{request}")
+        chat, desk = self._open_desk(chat_id, edit=True)
+        basic = chat.kind is Kind.GROUP and not is_channel_id(chat_id)
+        if basic and (limit or expires or request or title):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        desk.invite_serial += 1
+        invite = ChatInvite(f"https://t.me/+{chat_id}-{desk.invite_serial}", title, 0, limit,
+                            expires, request)
+        if basic:
+            desk.invite = invite.link
+            return replace(invite, primary=True)
+        desk.extra_invites.append(invite)
+        desk.log.insert(0, ("invites", AdminAction("Demo created an invite link", "now")))
+        return invite
+
+    async def revoke_invite(self, chat_id: int, link: str) -> None:
+        await self._step("revoke_invite", f"{chat_id}:{link}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        if desk.invite == link:
+            desk.invite_serial += 1
+            desk.invite = f"https://t.me/+{chat_id}-{desk.invite_serial}"
+        desk.extra_invites = [item for item in desk.extra_invites if item.link != link]
+
+    async def discussion_groups(self) -> list[Chat]:
+        await self._step("discussion_groups")
+        return [
+            chat for chat in self.chat_map.values()
+            if chat.kind is Kind.GROUP and is_channel_id(chat.id)
+            and self._open_desk(chat.id)[1].can_edit
+        ]
+
+    async def set_discussion(self, chat_id: int, group_id: int) -> None:
+        await self._step("set_discussion", f"{chat_id}:{group_id}")
+        chat, desk = self._open_desk(chat_id, edit=True)
+        if chat.kind is not Kind.CHANNEL:
+            raise BackendError(ErrorKind.REFUSED, "Only a channel has a discussion group.")
+        if group_id and not any(group.id == group_id for group in await self.discussion_groups()):
+            raise BackendError(ErrorKind.REFUSED, "That group cannot be linked.")
+        desk.linked_id = group_id
+
+    async def set_signatures(self, chat_id: int, on: bool, profiles: bool) -> None:
+        await self._step("set_signatures", f"{chat_id}:{on}:{profiles}")
+        chat, desk = self._open_desk(chat_id, edit=True)
+        if chat.kind is not Kind.CHANNEL:
+            raise BackendError(ErrorKind.REFUSED, "Only a channel signs messages.")
+        desk.signatures, desk.signature_profiles = on, profiles
+
+    async def set_permissions(self, chat_id: int, permissions: MemberPermissions) -> None:
+        await self._step("set_permissions", str(chat_id))
+        chat, desk = self._open_desk(chat_id, edit=True)
+        if chat.kind is Kind.CHANNEL or not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        desk.permissions = permissions
+
+    async def set_slow_mode(self, chat_id: int, seconds: int) -> None:
+        await self._step("set_slow_mode", f"{chat_id}:{seconds}")
+        chat, desk = self._open_desk(chat_id, edit=True)
+        if not is_channel_id(chat_id) or chat.kind is Kind.CHANNEL:
+            raise BackendError(ErrorKind.REFUSED, "Slow mode is for a supergroup.")
+        desk.slowmode = seconds
+
+    async def set_history_hidden(self, chat_id: int, hidden: bool) -> None:
+        await self._step("set_history_hidden", f"{chat_id}:{hidden}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        if not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        desk.prehistory_hidden = hidden
+
+    async def set_noforwards(self, chat_id: int, on: bool) -> None:
+        await self._step("set_noforwards", f"{chat_id}:{on}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        if not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        desk.noforwards = on
+
+    async def set_join_request(self, chat_id: int, on: bool) -> None:
+        await self._step("set_join_request", f"{chat_id}:{on}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        if not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        desk.join_request = on
+
+    async def set_chat_reactions(self, chat_id: int, reactions: str | None, limit: int) -> None:
+        await self._step("set_chat_reactions", f"{chat_id}:{reactions}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        if not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        if reactions is not None:
+            desk.reactions = reactions
+        if limit:
+            desk.reactions_limit = limit
+
+    async def set_forum(self, chat_id: int, on: bool) -> None:
+        await self._step("set_forum", f"{chat_id}:{on}")
+        chat, desk = self._open_desk(chat_id, edit=True)
+        if chat.kind is not Kind.GROUP or not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "Topics are for a supergroup.")
+        desk.forum = on
+
+    async def set_ttl(self, chat_id: int, seconds: int) -> None:
+        await self._step("set_ttl", f"{chat_id}:{seconds}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        if not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        desk.ttl = seconds
+
+    async def admins(self, chat_id: int) -> list[ChatAdmin]:
+        await self._step("admins", str(chat_id))
+        _, desk = self._open_desk(chat_id)
+        return list(desk.admins)
+
+    async def set_admin(self, chat_id, user_id, rights, rank="") -> None:
+        await self._step("set_admin", f"{chat_id}:{user_id}:{rights is not None}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        desk.admins = [admin for admin in desk.admins if admin.user.id != user_id]
+        member = next((item for item in desk.members if item.user.id == user_id), None)
+        if rights is None:
+            if member:
+                desk.members = [
+                    ChatMember(member.user, "member") if item.user.id == user_id else item
+                    for item in desk.members
+                ]
+            return
+        user = member.user if member else User(user_id, f"User {user_id}")
+        desk.admins.append(ChatAdmin(user, rank, False, rights))
+        if member is None:
+            desk.members.append(ChatMember(user, "admin"))
+        else:
+            desk.members = [
+                ChatMember(user, "admin") if item.user.id == user_id else item
+                for item in desk.members
+            ]
+
+    async def chat_members(
+        self, chat_id: int, query: str, *, banned: bool = False,
+    ) -> list[ChatMember]:
+        await self._step("chat_members", f"{chat_id}:{query}")
+        _, desk = self._open_desk(chat_id)
+        folded = query.casefold()
+        return [
+            member for member in desk.members
+            if (member.status == "banned") == banned
+            and (not folded or folded in member.user.name.casefold()
+                 or folded in member.user.username.casefold())
+        ]
+
+    async def add_chat_member(self, chat_id: int, username: str) -> None:
+        await self._step("add_chat_member", f"{chat_id}:{username}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        handle = username.lstrip("@").casefold()
+        chat = next(
+            (chat for chat in self.chat_map.values()
+             if chat.kind is Kind.USER and chat.username.casefold() == handle),
+            None,
+        )
+        if chat is None:
+            raise BackendError(ErrorKind.REFUSED, "That username was not found.")
+        if all(member.user.id != chat.id for member in desk.members):
+            desk.members.append(ChatMember(User(chat.id, chat.title, chat.username)))
+
+    async def set_member(self, chat_id, user_id, action, permissions=None) -> None:
+        await self._step("set_member", f"{chat_id}:{user_id}:{action}")
+        chat, desk = self._open_desk(chat_id, edit=True)
+        basic = chat.kind is Kind.GROUP and not is_channel_id(chat_id)
+        if basic and action != "kick":
+            raise BackendError(ErrorKind.REFUSED, "A basic group can only remove a member.")
+        kept = []
+        for member in desk.members:
+            if member.user.id != user_id:
+                kept.append(member)
+                continue
+            if action == "kick":
+                continue
+            if action == "ban":
+                kept.append(ChatMember(member.user, "banned"))
+            elif action == "unban":
+                continue
+            elif action == "restrict":
+                kept.append(ChatMember(member.user, "restricted", permissions))
+            else:
+                raise BackendError(ErrorKind.REFUSED, "That member action is unknown.")
+        desk.members = kept
+
+    async def join_requests(self, chat_id: int) -> list[JoinRequest]:
+        await self._step("join_requests", str(chat_id))
+        _, desk = self._open_desk(chat_id)
+        if not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        return list(desk.requests)
+
+    async def answer_request(self, chat_id: int, user_id: int, approve: bool) -> None:
+        await self._step("answer_request", f"{chat_id}:{user_id}:{approve}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        wanted = next((item for item in desk.requests if item.user.id == user_id), None)
+        desk.requests = [item for item in desk.requests if item.user.id != user_id]
+        if approve and wanted and all(member.user.id != user_id for member in desk.members):
+            desk.members.append(ChatMember(wanted.user, "member"))
+
+    async def answer_all_requests(self, chat_id: int, approve: bool) -> None:
+        await self._step("answer_all_requests", f"{chat_id}:{approve}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        if approve:
+            known = {member.user.id for member in desk.members}
+            desk.members.extend(
+                ChatMember(item.user, "member")
+                for item in desk.requests
+                if item.user.id not in known
+            )
+        desk.requests.clear()
+
+    async def topics(self, chat_id: int) -> list[ChatTopic]:
+        await self._step("topics", str(chat_id))
+        chat, desk = self._open_desk(chat_id)
+        if chat.kind is not Kind.GROUP or not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        return list(desk.topics)
+
+    async def create_topic(self, chat_id: int, title: str) -> ChatTopic:
+        await self._step("create_topic", f"{chat_id}:{title}")
+        chat, desk = self._open_desk(chat_id, edit=True)
+        if chat.kind is not Kind.GROUP or not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        if not desk.forum:
+            raise BackendError(ErrorKind.REFUSED, "Turn topics on first.")
+        topic = ChatTopic(max((item.id for item in desk.topics), default=0) + 1, title.strip())
+        desk.topics.append(topic)
+        return topic
+
+    async def set_topic(self, chat_id, topic_id, *, title="", closed=None, delete=False) -> None:
+        await self._step("set_topic", f"{chat_id}:{topic_id}:{delete}")
+        _, desk = self._open_desk(chat_id, edit=True)
+        if delete:
+            if topic_id == GENERAL_TOPIC_ID:
+                raise BackendError(ErrorKind.REFUSED, "The General topic cannot be deleted.")
+            desk.topics = [item for item in desk.topics if item.id != topic_id]
+            return
+        desk.topics = [
+            replace(
+                item, title=title.strip() or item.title,
+                closed=item.closed if closed is None else closed,
+            )
+            if item.id == topic_id else item
+            for item in desk.topics
+        ]
+
+    async def admin_log(self, chat_id: int, kind: str) -> list[AdminAction]:
+        await self._step("admin_log", f"{chat_id}:{kind}")
+        _, desk = self._open_desk(chat_id)
+        if not is_channel_id(chat_id):
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        return [entry for category, entry in desk.log if kind in {"all", category}]
+
+    async def chat_stats(self, chat_id: int) -> ChatStats:
+        await self._step("chat_stats", str(chat_id))
+        chat, desk = self._open_desk(chat_id)
+        if not is_channel_id(chat_id) or not desk.can_view_stats:
+            raise BackendError(ErrorKind.REFUSED, "A basic group does not have this.")
+        if chat.kind is Kind.CHANNEL:
+            lines = (
+                "Followers 12", "Views per post 4", "Shares per post 1", "Notifications on 80%",
+            )
+        else:
+            lines = ("Members 30", "Messages 8", "Viewers 5", "Posters 2")
+        return ChatStats(lines)
+
+    async def delete_chat(self, chat_id: int) -> None:
+        await self._step("delete_chat", str(chat_id))
+        _, desk = self._open_desk(chat_id, edit=True)
+        if not desk.creator:
+            raise BackendError(ErrorKind.REFUSED, "Only the owner can delete this chat.")
+        self.desks.pop(chat_id, None)
+        self.chat_map.pop(chat_id, None)
+        self.messages.pop(chat_id, None)
 
     async def clear_chat(self, chat_id: int, up_to: int, for_everyone: bool) -> None:
         await self._step("clear_chat", f"{chat_id}:{up_to}:{for_everyone}")

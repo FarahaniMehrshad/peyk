@@ -405,6 +405,6 @@ async def test_keys_help_and_commands():
         await d.press("escape", "f1")
         text = d.text()
         assert "Ctrl+F" in text and "forward the selected message" in text
-        assert "Alt+P" in text and "mute, archive, pin, mark or leave the chat" in text
+        assert "Alt+P" in text and "open settings or leave" in text
         await d.press("f1", ":", *"chat", "enter")
         assert "m: mute..." in menu_text(d)

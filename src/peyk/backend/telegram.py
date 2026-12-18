@@ -21,7 +21,7 @@ from telethon.network.connection import (
 from telethon.tl.custom.file import File
 
 from peyk import __version__, animation, images
-from peyk.backend import convert
+from peyk.backend import convert, manage
 from peyk.backend.base import (
     AuthStep,
     BackendError,
@@ -171,6 +171,10 @@ _REFUSAL_CODES: dict[str, str] = {
     "IMAGE_PROCESS_FAILED": _BAD_PHOTO,
     "ANONYMOUS_REACTIONS_DISABLED": "Anonymous admins cannot react here.",
     "CHAT_SEND_REACTIONS_FORBIDDEN": "Reactions are not allowed in this chat.",
+    "CHAT_LINK_EXISTS": "That group already has a linked channel.",
+    "MEGAGROUP_PREHISTORY_HIDDEN": "Make the group's message history visible before linking it.",
+    "LIMIT_PER_POST_INVALID": "Telegram does not allow that reaction limit.",
+    "USAGE_LIMIT_INVALID": "Telegram does not allow that invite usage limit.",
 }
 _STALE_REFERENCE = (
     errors.FileReferenceExpiredError,
@@ -1130,6 +1134,109 @@ class TelegramBackend:
             if isinstance(error.__cause__, errors.UserNotParticipantError):
                 return  # already gone
             raise
+
+    async def chat_settings(self, chat_id: int):
+        return await manage.load_settings(self, chat_id)
+
+    async def set_chat_title(self, chat_id: int, title: str) -> None:
+        await manage.set_title(self, chat_id, title)
+
+    async def set_chat_about(self, chat_id: int, about: str) -> None:
+        await manage.set_about(self, chat_id, about)
+
+    async def set_chat_photo(self, chat_id: int, path: str) -> None:
+        await manage.set_photo(self, chat_id, path)
+
+    async def set_username(self, chat_id: int, username: str) -> None:
+        await manage.set_username(self, chat_id, username)
+
+    async def invite_links(self, chat_id: int):
+        return await manage.invite_links(self, chat_id)
+
+    async def create_invite(self, chat_id, *, limit=0, expires=0, request=False, title=""):
+        return await manage.create_invite(
+            self, chat_id, limit=limit, expires=expires, request=request, title=title,
+        )
+
+    async def revoke_invite(self, chat_id: int, link: str) -> None:
+        await manage.revoke_invite(self, chat_id, link)
+
+    async def discussion_groups(self) -> list[Chat]:
+        return await manage.discussion_groups(self)
+
+    async def set_discussion(self, chat_id: int, group_id: int) -> None:
+        await manage.set_discussion(self, chat_id, group_id)
+
+    async def set_signatures(self, chat_id: int, on: bool, profiles: bool) -> None:
+        await manage.set_signatures(self, chat_id, on, profiles)
+
+    async def set_permissions(self, chat_id, permissions) -> None:
+        await manage.set_permissions(self, chat_id, permissions)
+
+    async def set_slow_mode(self, chat_id: int, seconds: int) -> None:
+        await manage.set_slow_mode(self, chat_id, seconds)
+
+    async def set_history_hidden(self, chat_id: int, hidden: bool) -> None:
+        await manage.set_history_hidden(self, chat_id, hidden)
+
+    async def set_noforwards(self, chat_id: int, on: bool) -> None:
+        await manage.set_noforwards(self, chat_id, on)
+
+    async def set_join_request(self, chat_id: int, on: bool) -> None:
+        await manage.set_join_request(self, chat_id, on)
+
+    async def set_chat_reactions(self, chat_id: int, reactions: str | None, limit: int) -> None:
+        await manage.set_reactions(self, chat_id, reactions, limit)
+
+    async def set_forum(self, chat_id: int, on: bool) -> None:
+        await manage.set_forum(self, chat_id, on)
+
+    async def set_ttl(self, chat_id: int, seconds: int) -> None:
+        await manage.set_ttl(self, chat_id, seconds)
+
+    async def admins(self, chat_id: int):
+        return await manage.admins(self, chat_id)
+
+    async def set_admin(self, chat_id, user_id, rights, rank="") -> None:
+        await manage.set_admin(self, chat_id, user_id, rights, rank)
+
+    async def chat_members(self, chat_id: int, query: str, *, banned: bool = False):
+        return await manage.chat_members(self, chat_id, query, banned=banned)
+
+    async def add_chat_member(self, chat_id: int, username: str) -> None:
+        await manage.add_member(self, chat_id, username)
+
+    async def set_member(self, chat_id, user_id, action, permissions=None) -> None:
+        await manage.set_member(self, chat_id, user_id, action, permissions)
+
+    async def join_requests(self, chat_id: int):
+        return await manage.join_requests(self, chat_id)
+
+    async def answer_request(self, chat_id: int, user_id: int, approve: bool) -> None:
+        await manage.answer_request(self, chat_id, user_id, approve)
+
+    async def answer_all_requests(self, chat_id: int, approve: bool) -> None:
+        await manage.answer_all_requests(self, chat_id, approve)
+
+    async def topics(self, chat_id: int):
+        return await manage.topics(self, chat_id)
+
+    async def create_topic(self, chat_id: int, title: str):
+        return await manage.create_topic(self, chat_id, title)
+
+    async def set_topic(self, chat_id, topic_id, *, title="", closed=None, delete=False) -> None:
+        await manage.set_topic(
+            self, chat_id, topic_id, title=title, closed=closed, delete=delete,
+        )
+
+    async def admin_log(self, chat_id: int, kind: str):
+        return await manage.admin_log(self, chat_id, kind)
+
+    async def chat_stats(self, chat_id: int):
+        return await manage.chat_stats(self, chat_id)
+
+    async def delete_chat(self, chat_id: int) -> None:
+        await manage.delete_chat(self, chat_id)
 
     async def clear_chat(self, chat_id: int, up_to: int, for_everyone: bool) -> None:
         # max_id 0 removes the dialog. A real id only deletes messages and leaves the chat.
