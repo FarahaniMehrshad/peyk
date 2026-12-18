@@ -14,6 +14,7 @@ from peyk import images
 from peyk.backend import convert
 from peyk.backend.base import BackendError, ErrorKind
 from peyk.models import (
+    GENERAL_TOPIC_ID,
     AdminAction,
     AdminRights,
     Chat,
@@ -32,6 +33,22 @@ from peyk.store import is_channel_id
 from peyk.text.sanitize import sanitize, sanitize_line
 
 _BASIC = "A basic group does not have this."
+_ADDITIONAL_ADMIN_RIGHTS = (
+    "edit_stories",
+    "delete_stories",
+    "manage_direct_messages",
+    "manage_ranks",
+    "manage_linked_peers",
+    "manage_welcome_messages",
+)
+_ADDITIONAL_MEMBER_RESTRICTIONS = (
+    "send_games",
+    "send_inline",
+    "manage_topics",
+    "edit_rank",
+    "send_reactions",
+    "manage_linked_peers",
+)
 _LOG_FILTERS = {
     "members": ("join", "leave", "invite", "ban", "unban", "kick", "unkick", "promote", "demote"),
     "settings": ("info", "settings", "pinned", "edit", "delete", "forums"),
@@ -73,6 +90,9 @@ def _rights(raw: Any) -> AdminRights:
         manage_call=bool(raw.manage_call),
         manage_topics=bool(raw.manage_topics),
         post_stories=bool(raw.post_stories),
+        additional_rights=tuple(
+            name for name in _ADDITIONAL_ADMIN_RIGHTS if getattr(raw, name, False)
+        ),
     )
 
 
@@ -91,6 +111,7 @@ def _rights_of(rights: AdminRights) -> types.ChatAdminRights:
         other=True,
         manage_topics=rights.manage_topics or None,
         post_stories=rights.post_stories or None,
+        **dict.fromkeys(rights.additional_rights, True),
     )
 
 
@@ -114,12 +135,16 @@ def _permissions(raw: Any) -> MemberPermissions:
         invite=_allowed(raw, "invite_users"),
         pin=_allowed(raw, "pin_messages"),
         change_info=_allowed(raw, "change_info"),
+        additional_restrictions=tuple(
+            name for name in _ADDITIONAL_MEMBER_RESTRICTIONS if getattr(raw, name, False)
+        ),
+        until=getattr(raw, "until_date", None),
     )
 
 
 def _banned(permissions: MemberPermissions) -> types.ChatBannedRights:
     return types.ChatBannedRights(
-        until_date=None,
+        until_date=permissions.until,
         send_plain=not permissions.send_text or None,
         send_photos=not permissions.send_photos or None,
         send_videos=not permissions.send_videos or None,
@@ -134,6 +159,7 @@ def _banned(permissions: MemberPermissions) -> types.ChatBannedRights:
         invite_users=not permissions.invite or None,
         pin_messages=not permissions.pin or None,
         change_info=not permissions.change_info or None,
+        **dict.fromkeys(permissions.additional_restrictions, True),
     )
 
 
@@ -643,7 +669,14 @@ async def set_member(
     elif action == "unban":
         rights = types.ChatBannedRights(until_date=None)
     elif action == "restrict":
-        rights = _banned(permissions or MemberPermissions())
+        permissions = permissions or MemberPermissions()
+        until = permissions.until
+        if (
+            until
+            and 0 < until.timestamp() <= (datetime.now(UTC) + timedelta(seconds=30)).timestamp()
+        ):
+            raise BackendError(ErrorKind.REFUSED, "The restriction is expiring. Reopen the member.")
+        rights = _banned(permissions)
     else:
         raise BackendError(ErrorKind.REFUSED, "That member action is unknown.")
     request = functions.channels.EditBannedRequest(chat_id, user_id, rights)
@@ -762,9 +795,13 @@ async def set_topic(
     _require_channel(chat_id)
     client = backend._need_client()
     if delete:
+        if topic_id == GENERAL_TOPIC_ID:
+            raise BackendError(ErrorKind.REFUSED, "The General topic cannot be deleted.")
         request = functions.messages.DeleteTopicHistoryRequest(chat_id, topic_id)
-        await backend._call(client(request))
-        return
+        while True:
+            result = await backend._call(client(request))
+            if not result.offset:
+                return
     request = functions.messages.EditForumTopicRequest(
         chat_id,
         topic_id,

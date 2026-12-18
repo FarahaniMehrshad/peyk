@@ -29,6 +29,7 @@ from peyk.backend.base import (
 )
 from peyk.files import Source
 from peyk.models import (
+    GENERAL_TOPIC_ID,
     AdminAction,
     AdminRights,
     Attachment,
@@ -123,7 +124,7 @@ def _desk_for(chat: Chat) -> _Desk:
     elif chat.id == sample.BIG:
         desk.can_view_stats = True
         desk.requests = [JoinRequest(sara, "Please let me in", 1)]
-        desk.topics = [ChatTopic(1, "General")]
+        desk.topics = [ChatTopic(GENERAL_TOPIC_ID, "General")]
     return desk
 _CHATTER = (
     (sample.GROUP, 51, "علی", "کسی هست؟ می\u200cخواهم یک سؤال بپرسم"),
@@ -964,6 +965,8 @@ class FakeBackend:
         await self._step("set_topic", f"{chat_id}:{topic_id}:{delete}")
         _, desk = self._open_desk(chat_id, edit=True)
         if delete:
+            if topic_id == GENERAL_TOPIC_ID:
+                raise BackendError(ErrorKind.REFUSED, "The General topic cannot be deleted.")
             desk.topics = [item for item in desk.topics if item.id != topic_id]
             return
         desk.topics = [

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from textual import events, on
 from textual.app import ComposeResult
@@ -12,7 +12,7 @@ from textual.screen import ModalScreen
 
 from peyk.backend.base import Backend, BackendError
 from peyk.keys import hints
-from peyk.models import Chat, ChatSettings, Kind, MemberPermissions
+from peyk.models import Chat, ChatSettings, Kind
 from peyk.ui.keymap import action_for, pressed
 from peyk.ui.screens.confirm import Answer, ChoiceScreen, ConfirmScreen
 from peyk.ui.screens.picker import FilePicker
@@ -220,7 +220,7 @@ class FlagScreen(ModalScreen[dict[str, bool] | None]):
         elif action == "down":
             self._index = min(len(self._flags) - 1, self._index + 1)
             self._mark()
-        elif key == "space" and self._flags:
+        elif key == " " and self._flags:
             name, label, enabled = self._flags[self._index]
             self._flags[self._index] = (name, label, not enabled)
             self.query_one(f"#flag-{name}", BidiLabel).update(f"{label}  {_on(not enabled)}")
@@ -647,9 +647,9 @@ class SettingsScreen(ModalScreen[SettingsDone | None]):
         )
 
     def _save_permissions(self, flags: dict[str, bool] | None) -> None:
-        if not flags:
+        if not flags or self._settings is None:
             return
-        permissions = MemberPermissions(**flags)
+        permissions = replace(self._settings.permissions, **flags)
         self.run_worker(
             self._apply_direct(self._backend.set_permissions(self._chat_id, permissions))
         )

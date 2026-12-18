@@ -6,7 +6,7 @@ import time
 from datetime import UTC, datetime
 
 from peyk.backend.base import Backend, BackendError
-from peyk.models import ChatInvite, ChatTopic
+from peyk.models import GENERAL_TOPIC_ID, ChatInvite, ChatTopic
 from peyk.platform import clipboard
 from peyk.ui.screens.confirm import Answer, ChoiceScreen, ConfirmScreen
 from peyk.ui.screens.settings import LineScreen, TextPrompt
@@ -203,8 +203,9 @@ class TopicsScreen(LineScreen):
         answers = [
             Answer("r", "rename", "rename"),
             Answer("c", close, "close"),
-            Answer("d", "delete", "delete"),
         ]
+        if topic.id != GENERAL_TOPIC_ID:
+            answers.append(Answer("d", "delete", "delete"))
         self.app.push_screen(
             ChoiceScreen(topic.title, answers, stacked=True),
             lambda value: self._chosen(topic, value),

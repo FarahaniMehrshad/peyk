@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from peyk.backend.base import Backend, BackendError
 from peyk.models import AdminRights, ChatAdmin, ChatMember, JoinRequest, MemberPermissions, User
 from peyk.ui.screens.confirm import Answer, ChoiceScreen
@@ -88,7 +90,9 @@ class AdminsScreen(LineScreen):
 
     def _rights(self, admin: ChatAdmin, flags: dict[str, bool] | None) -> None:
         if flags:
-            self.run_worker(self._save(admin, AdminRights(**flags)))
+            rights = replace(admin.rights, **flags)
+            if rights != admin.rights:
+                self.run_worker(self._save(admin, rights))
 
     async def _save(self, admin: ChatAdmin, rights: AdminRights | None) -> None:
         try:
@@ -131,6 +135,8 @@ class MembersScreen(LineScreen):
             )
         except BackendError as error:
             self._note(error.message)
+            self._members = []
+            await self.fill([])
             return
         self._note("Banned members" if self._banned else "Members")
         await self.fill([f"{_person(member.user)}  {member.status}" for member in self._members])
@@ -212,7 +218,10 @@ class MembersScreen(LineScreen):
 
     def _restrict(self, member: ChatMember, flags: dict[str, bool] | None) -> None:
         if flags:
-            self.run_worker(self._member(member, "restrict", MemberPermissions(**flags)))
+            previous = member.restricted or MemberPermissions()
+            permissions = replace(previous, **flags)
+            if permissions != previous:
+                self.run_worker(self._member(member, "restrict", permissions))
 
     def _promote(self, member: ChatMember, flags: dict[str, bool] | None) -> None:
         if flags:

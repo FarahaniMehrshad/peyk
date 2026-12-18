@@ -8,6 +8,7 @@ from enum import Enum
 from pathlib import Path
 
 FOREVER = float("inf")
+GENERAL_TOPIC_ID = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -277,6 +278,7 @@ class AdminRights:
     manage_call: bool = False
     manage_topics: bool = False
     post_stories: bool = False
+    additional_rights: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -297,6 +299,8 @@ class MemberPermissions:
     invite: bool = True
     pin: bool = True
     change_info: bool = True
+    additional_restrictions: tuple[str, ...] = ()
+    until: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
