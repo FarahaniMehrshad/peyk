@@ -4,7 +4,14 @@ import pytest
 from textual.events import Key
 
 from peyk.keys import ALIASES, resolve
-from peyk.text.layout_keys import SCAN_TO_US, _installed_layouts, _lookup, _user32, to_us_key
+from peyk.text.layout_keys import (
+    SCAN_TO_US,
+    _glyph,
+    _installed_layouts,
+    _lookup,
+    _user32,
+    to_us_key,
+)
 from peyk.ui.keymap import action_for, pressed
 
 
@@ -86,3 +93,16 @@ def test_every_installed_layout_maps_back_to_its_own_keys():
             if got != keys[0]:
                 wrong.append((hex(layout), char, keys[0], got))
     assert not wrong
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="asks Windows about its keyboard layouts")
+def test_persian_shift_types_jeh_and_yeh_with_hamza():
+    persian = [layout for layout in _installed_layouts(_user32()) if layout & 0xFFFF == 0x0429]
+    if not persian:
+        pytest.skip("no Persian layout installed")
+    for layout in persian:
+        assert _glyph(0x2E, True, int(layout)) == "ژ"  # Shift+C
+    # The older layout types ئ on M. The standard one types it on Shift+S.
+    yeh = {_glyph(0x32, False, int(layout)) for layout in persian}
+    yeh |= {_glyph(0x1F, True, int(layout)) for layout in persian}
+    assert "ئ" in yeh

@@ -246,8 +246,10 @@ async def test_clicking_the_box_starts_writing():
         assert box(d).has_focus and d.screen.in_chat
 
 
-async def test_question_mark_is_typed_while_writing():
+async def test_question_mark_is_typed_while_writing(monkeypatch):
     """? finds messages until you are writing. Then it is typed, even with no character attached."""
+    # These key names are the US ones. A Persian layout would type something else.
+    monkeypatch.setattr("peyk.text.layout_keys.typed_key", lambda _plain, *, shift: None)
     async with run() as d:
         await d.open(sample.SARA)
         await d.press("i")
@@ -270,6 +272,35 @@ async def test_question_mark_is_typed_while_writing():
         d.app.post_message(events.Key("shift+slash", None))
         await d.settle()
         assert isinstance(d.app.screen, MessageFinder)
+
+
+async def test_shifted_persian_letters_arrive_already_translated():
+    """The terminal sends shift+ژ, not shift+c, and attaches no character."""
+    async with run() as d:
+        await d.open(sample.SARA)
+        await d.press("i")
+        for key in ("shift+ژ", "shift+ئ"):
+            d.app.post_message(events.Key(key, None))
+        await d.settle()
+        assert box(d).text == "ژئ" and box(d).has_focus
+        assert isinstance(d.app.screen, MainScreen)
+
+
+async def test_persian_jeh_and_yeh_are_typed_while_writing(monkeypatch):
+    """Shift+C is ژ. On the standard Persian layout, ئ is Shift+S."""
+
+    def typed(plain, *, shift):
+        return {("c", True): "ژ", ("s", True): "ئ"}.get((plain, shift))
+
+    monkeypatch.setattr("peyk.text.layout_keys.typed_key", typed)
+    async with run() as d:
+        await d.open(sample.SARA)
+        await d.press("i")
+        for key in ("shift+c", "shift+s"):
+            d.app.post_message(events.Key(key, None))
+        await d.settle()
+        assert box(d).text == "ژئ" and box(d).has_focus
+        assert isinstance(d.app.screen, MainScreen)
 
 
 async def test_keys_that_still_work_while_writing():
