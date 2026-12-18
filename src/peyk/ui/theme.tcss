@@ -53,13 +53,17 @@ Input:focus {
     background: $primary 25%;
 }
 
-ChoiceScreen, ReactionPicker, RecordScreen, ThemePicker {
+ChoiceScreen, ReactionPicker, RecordScreen, ThemePicker, SettingsScreen, FlagScreen, TextPrompt,
+AdminsScreen, MembersScreen, RequestsScreen, InvitesScreen, TopicsScreen, LogScreen, StatsScreen,
+DiscussionScreen {
     align: center middle;
     background: $background 60%;
 }
 
 /* Colours of the terminal cannot be mixed with others. */
 ProfileScreen:ansi, ChoiceScreen:ansi, YearsScreen:ansi, ReactionPicker:ansi, Finder:ansi, HelpScreen:ansi, FilePicker:ansi, CommandScreen:ansi,
+SettingsScreen:ansi, FlagScreen:ansi, TextPrompt:ansi, AdminsScreen:ansi, MembersScreen:ansi,
+RequestsScreen:ansi, InvitesScreen:ansi, TopicsScreen:ansi, LogScreen:ansi, StatsScreen:ansi, DiscussionScreen:ansi,
 StickerPicker:ansi, RecordScreen:ansi, ThemePicker:ansi, ButtonPicker:ansi, MediaBrowser:ansi {
     background: transparent;
 }
@@ -207,6 +211,27 @@ ProfileScreen, Finder, HelpScreen, FilePicker, StickerPicker, MediaBrowser, Butt
 ProfileScreen .frame {
     width: 70;
     max-height: 28;
+}
+
+SettingsScreen .frame, FlagScreen .frame, AdminsScreen .frame, MembersScreen .frame,
+RequestsScreen .frame, InvitesScreen .frame, TopicsScreen .frame, LogScreen .frame,
+StatsScreen .frame, DiscussionScreen .frame {
+    width: 70;
+    max-height: 20;
+}
+
+.setting-row {
+    height: 1;
+    width: 100%;
+}
+
+.setting-row.selected {
+    background: $primary;
+    color: $on-primary;
+}
+
+#settings-list, #line-list {
+    height: 1fr;
 }
 
 #profile-header {

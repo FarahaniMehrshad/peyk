@@ -39,7 +39,7 @@ SECTIONS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("{comments}", "open comments on a channel post"),
         ("{back}", "back to where you were before going to a message"),
         ("{pinned}", "go to the pinned message; again for older ones"),
-        ("{chat_menu}", "mute, archive, pin, mark or leave the chat"),
+        ("{chat_menu}", "mute, archive, pin, mark, open settings or leave"),
         ("{profile}", "view the chat profile, or use :sender for a message author"),
         ("{deselect}", "stop writing, then cancel the reply or edit"),
     )),
