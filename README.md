@@ -8,7 +8,7 @@ A Telegram client for the Windows terminal, used from the keyboard. No WSL, no c
 ![No compiler required](https://img.shields.io/badge/compiler-not%20required-2ea44f)
 ![MIT licence](https://img.shields.io/badge/license-MIT-blue)
 
-[Compared with Telegram](#peyk-next-to-telegram) · [Themes](#themes) · [Install](#install) · [Keys](#keys) · [Details](#details) · [Right to left](#persian-arabic-and-hebrew)
+[Compared with Telegram](#peyk-next-to-telegram) · [Themes](#themes) · [Install](#install) · [Keys](#keys) · [Ghost mode](#ghost-mode) · [Details](#details) · [Right to left](#persian-arabic-and-hebrew)
 
 ![A group chat in Peyk, next to the chat list](docs/chat.png)
 
@@ -37,6 +37,7 @@ The everyday Telegram client, in the terminal. ✅ means it is there.
 | Proxy | ✅ | ✅ |
 | Colours | ✅ | ✅ themes, or the terminal's own |
 | Vim keys, a command bar, keys by physical position | | ✅ |
+| Read a chat with no second tick | | ✅ ghost mode |
 | More than one account | ✅ | — |
 | Secret chats | ✅ | — |
 | Voice and video calls | ✅ | — |
@@ -111,11 +112,8 @@ Your settings and login stay (see [Where things are](#where-things-are)), so log
 `j` and `k` move through the chats, `Enter` opens one, `i` starts writing and `Enter` sends.
 `Esc` stops writing, `h` goes back to the list, `q` quits. In a chat, `j` and `k` select a message
 to reply to (`r`), react to (`+`), open (`o`) and so on. `F1` lists every key, and `:` opens the
-command bar, where typing shows what there is. `:sweep` deletes chats whose last message
-is more than 1, 2 or 3 years old, or `:sweep 4` for another number of years. It asks
-whether to delete them only for you or for everyone, and leaves groups and channels too.
-`:ghost` lets you read without the other person getting a second tick. Sending a message
-in that chat then marks everything you saw there as read.
+command bar, where typing shows what there is. `:ghost` is [ghost mode](#ghost-mode).
+`:sweep` clears chats that have been quiet for years.
 
 | Key | Action |
 |---|---|
@@ -183,13 +181,39 @@ between them and they stay letters, so `hajj` typed slowly is safe. They can sta
 `ctrl+u`, `ctrl+k`, `ctrl+z` and `ctrl+y`. They match what you type, so with a Persian layout
 write the Persian letters (`"تت" = "esc"`).
 
-> A chat is marked read only while it is open, the terminal has focus, and the message is on screen.
+> A chat is marked read only while it is open, the terminal has focus, and the message is on screen. [Ghost mode](#ghost-mode) holds that receipt until you send.
+
+## 👻 Ghost mode
+
+Read the whole chat. They still see one tick.
+
+`:ghost` turns it on. The status bar says **GHOST**, so you always know you are in it. Scroll, open a picture, jump to a reply: nothing you look at is marked read, and the other person does not get the second tick. The unread mark stays on your side too, until you decide otherwise.
+
+Send a message in that chat and the lights come on. Everything you saw there is marked read at once, and the second ticks go out together, as if you had been reading in the open. A chat you only looked at stays dark until you send in that one too.
+
+| | Ghost off | Ghost on |
+|---|---|---|
+| Open a chat | They see ✓✓ | They still see ✓ |
+| Unread badge | Clears when the message is on screen | Stays, until you send |
+| Send a message | Already read | Everything you saw in this chat gets ✓✓ |
+| Another chat you only opened | — | Still no second tick |
+
+`:ghost` switches it. `:ghost on` and `:ghost off` set it. The choice is kept for next time:
+
+```toml
+[privacy]
+ghost = true
+```
+
+Turn it off and the chat you have open is marked read, the same way reading normally works.
 
 ## 📖 Details
 
 ### ✍️ Writing
 
 `Enter` sends, `Ctrl+Enter` or `Ctrl+J` starts a new line, `Esc` stops writing and keeps the text.
+While you are writing, `?` is a question mark. On a Persian layout that key types `؟`.
+Outside writing, the same key searches messages.
 Every chat has its own draft until you quit. `**bold**`, `__italic__`, `~~strike~~`, `` `code` ``,
 ```` ```block``` ````, `||spoiler||` and `[text](https://...)` become formatting; set
 `formatting = false` under `[text]` to send them as typed.
@@ -219,7 +243,14 @@ or the one in the bar.
 
 `c` acts on the chat selected in the list, or the open one: mute it (1 hour, 8 hours, 2 days or
 until you unmute it), archive it (the Archive tab shows it), pin it to the top, or mark it read or
-unread.
+unread. On a group or channel, `l` then asks before you leave. `y` leaves and removes the chat
+from the list. `n` or `Esc` cancels. A private chat or Saved Messages has no leave.
+
+`:sweep` deletes chats whose last message is more than 1, 2 or 3 years old. `:sweep 4` uses
+another number of years. It asks whether that is only for you or for everyone, then lists every
+matching chat and the date of its last message. `j` and `k` scroll that list, `y` deletes, `n` or
+`Esc` cancels. Groups and channels are left as well, so they do not come back. Saved Messages is
+never included.
 
 ### 🔔 Notifications
 
