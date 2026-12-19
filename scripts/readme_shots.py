@@ -4,8 +4,8 @@ Run from the repo root:
 
     uv run python scripts/readme_shots.py
 
-Photos and stickers are drawn from the same bytes the app shows. The theme
-grid is that chat once per bundled theme.
+The app screenshots use GitHub Dark. Photos and stickers are drawn from the
+same bytes the app shows. The theme grid is that chat once per bundled theme.
 """
 
 from __future__ import annotations
@@ -386,7 +386,7 @@ async def _shoot(shot: str, theme: str | None = None) -> Image.Image:
 
     cols, rows, _font = SIZES["themes" if shot == "themes" else shot]
     backend = ShowcaseBackend()
-    config = Config(notifications=False, animate=False, theme=theme or "terminal")
+    config = Config(notifications=False, animate=False, theme=theme or "github-dark")
     palette = Palette((208, 208, 208), (0, 0, 0), _ANSI)
     graphics = Graphics(on=True, half=True, cell=CELL)
     app = PeykApp(config, None, backend=backend, graphics=graphics, palette=palette)
